@@ -767,7 +767,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     const r = radius - layer * width * 0.38 + particleNormal(0, 0.022 * Math.sqrt(1 - t) + 0.001);
     const py = y + layer * width + particleNormal(0, 0.017 * Math.sqrt(1 - t) + 0.001);
     const brightness = particleRange(0.85, 1.15) * (0.4 + 0.6 * ease(t / 0.12));
-    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), role, 2, brightness, 0.3, particleRange(0.048, 0.092), 2);
+    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), 2, brightness, 0.3, particleRange(0.048, 0.092), 2);
   }
   for (let i = 0; i < qualityCount(20000); i += 1) {
     const t = sampleSpiral(0, 0.94);
@@ -784,7 +784,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     const [radius, angle, y] = spiralPoint(t, Math.PI);
     const py = y + particleRange(-0.5, 0.5) * branchWidth(t);
     const r = radius + particleNormal(0, 0.014 * Math.sqrt(1 - t));
-    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), role, 0, 0.85 * ease((t - 0.81) / 0.075), 0.25, particleRange(0.048, 0.087), 2);
+    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), 0, 0.85 * ease((t - 0.81) / 0.075), 0.25, particleRange(0.048, 0.087), 2);
   }
   for (let i = 0; i < qualityCount(25000); i += 1) {
     const t = Math.pow(treeParticleRand(), 1.25) * 0.96;
@@ -1064,7 +1064,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     box.castShadow = true;
     gift.add(box);
     const ribbon = new THREE.Mesh(new THREE.BoxGeometry(size * 0.16, size * 0.85, size * 1.025), materials.gold);
-    ribbon.position.y = size * 0.42;
+    ribbon.position.set(0, size * 0.42, 0);
     gift.add(ribbon);
     gift.position.set(Math.cos(angle) * (0.65 + rand() * 0.65), 0, Math.sin(angle) * (0.65 + rand() * 0.65));
     gift.rotation.y = rand() * TAU;
