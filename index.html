@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071d1e" />
+    <meta name="description" content="走进极光下的水晶圣诞小镇，写下心愿，让每一颗星星都有回应。" />
+    <title>Aurora Noël · 极光圣诞小镇</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23071d1e'/%3E%3Cpath d='M32 8l5.6 18.4L56 32l-18.4 5.6L32 56l-5.6-18.4L8 32l18.4-5.6z' fill='%23f3cf8b'/%3E%3C/svg%3E" />
+  </head>
+  <body data-theme="aurora">
+    <a class="skip-link" href="#settings-toggle">跳到场景设置</a>
+    <div class="site-shell" id="home">
+      <div class="ambient-glow" aria-hidden="true"></div>
+      <header class="site-header">
+        <a class="brand" href="#home" aria-label="极光圣诞小镇首页">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M20 3.5 23.6 16 36 20l-12.4 4L20 36.5 16.4 24 4 20l12.4-4Z" />
+            <circle cx="20" cy="20" r="15.5" />
+          </svg>
+          <span class="brand-type">AURORA NOËL<span>极光圣诞小镇</span></span>
+        </a>
+        <nav class="main-nav" aria-label="主导航">
+          <button class="nav-link active" id="scene-nav" type="button">圣诞雪景</button>
+          <button class="nav-link" id="wish-wall-button" type="button">心愿清单 <span id="wish-count">0</span></button>
+        </nav>
+        <div class="header-actions">
+          <button class="icon-text-button" id="sound-toggle" type="button" aria-pressed="false" aria-label="开启圣诞音乐">
+            <i data-lucide="volume-x" aria-hidden="true"></i><span>音乐已关</span>
+          </button>
+          <button class="icon-button" id="fullscreen-toggle" type="button" aria-label="进入全屏" title="进入全屏">
+            <i data-lucide="maximize" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="hero">
+        <section class="hero-copy" aria-labelledby="hero-title">
+          <h1 class="season-mark" id="hero-title"><span></span>把心愿，寄往极光里。</h1>
+          <p class="greeting" id="greeting-text">愿这个圣诞，有人为你留一盏灯，也有漫天星光回应你的心愿。</p>
+        </section>
+
+        <section class="scene-area" aria-label="可交互的极光水晶圣诞小镇">
+          <div class="scene-vignette" aria-hidden="true"></div>
+          <div id="scene-container"></div>
+          <div class="scene-loading" id="scene-loading" role="status"><span></span> 正在点亮小镇</div>
+          <div class="scene-toolbar" aria-label="雪景视角控制">
+            <div class="scene-buttons">
+              <button class="icon-button" id="rotate-left" type="button" aria-label="向左旋转" title="向左旋转"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+              <button class="icon-button" id="motion-toggle" type="button" aria-label="开启自动旋转" aria-pressed="true" title="开启自动旋转"><i data-lucide="play" aria-hidden="true"></i></button>
+              <button class="icon-button" id="rotate-right" type="button" aria-label="向右旋转" title="向右旋转"><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
+              <span class="control-divider"></span>
+              <button class="icon-button" id="reset-scene" type="button" aria-label="重置视角" title="重置视角"><i data-lucide="scan" aria-hidden="true"></i></button>
+              <button class="icon-button" id="settings-toggle" type="button" aria-label="场景设置" title="场景设置"><i data-lucide="settings" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="modal settings-modal" id="settings-dialog" aria-label="场景设置">
+      <button class="modal-close icon-button" type="button" data-close="settings-dialog" aria-label="关闭场景设置"><i data-lucide="x" aria-hidden="true"></i></button>
+      <section class="settings-section" aria-labelledby="theme-setting-title">
+        <div class="setting-heading">
+          <h3 id="theme-setting-title">主题色谱</h3>
+          <span>页面与场景同步换色</span>
+        </div>
+        <div class="settings-theme-options" role="group" aria-label="选择主题配色">
+          <div class="theme-option">
+            <button class="theme-dot aurora selected" type="button" data-theme="aurora" aria-label="冰青极光" aria-pressed="true" title="冰青极光"></button>
+            <span>冰青极光</span>
+          </div>
+          <div class="theme-option">
+            <button class="theme-dot berry" type="button" data-theme="berry" aria-label="莓果圣诞" aria-pressed="false" title="莓果圣诞"></button>
+            <span>莓果圣诞</span>
+          </div>
+          <div class="theme-option">
+            <button class="theme-dot gold" type="button" data-theme="gold" aria-label="鎏金雪夜" aria-pressed="false" title="鎏金雪夜"></button>
+            <span>鎏金雪夜</span>
+          </div>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="wishes-setting-title">
+        <div class="setting-heading">
+          <h3 id="wishes-setting-title">心愿与祝福</h3>
+          <span>把此刻收进星空</span>
+        </div>
+        <div class="settings-actions">
+          <button class="primary-button" id="wish-button" type="button">写下一个心愿 <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+          <button class="secondary-button" id="edit-greeting-button" type="button"><i data-lucide="pen-line" aria-hidden="true"></i> 定制祝福</button>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="modal wish-modal" id="wish-dialog" aria-labelledby="wish-dialog-title">
+      <button class="modal-close icon-button" type="button" data-close="wish-dialog" aria-label="关闭心愿窗口"><i data-lucide="x" aria-hidden="true"></i></button>
+      <div class="modal-star"><i data-lucide="sparkles" aria-hidden="true"></i></div>
+      <p class="modal-kicker">A WISH FOR THIS CHRISTMAS</p>
+      <h2 id="wish-dialog-title">让极光听见你的心愿</h2>
+      <p class="modal-intro">认真写下的愿望，会变成小镇上空的一颗星。</p>
+      <form id="wish-form">
+        <label for="wish-input">我的圣诞心愿</label>
+        <textarea id="wish-input" name="wish" rows="3" minlength="2" maxlength="80" required placeholder="愿新的一年，勇敢、自由，也被温柔以待……"></textarea>
+        <div class="field-meta"><span>至少 2 个字</span><span id="wish-character-count">0 / 80</span></div>
+        <label for="wish-name">署名 <span>（选填）</span></label>
+        <input id="wish-name" name="name" type="text" maxlength="16" placeholder="圣诞老人会怎么称呼你？" />
+        <button class="primary-button modal-submit" type="submit">放进星空 <i data-lucide="sparkle" aria-hidden="true"></i></button>
+      </form>
+    </dialog>
+
+    <dialog class="modal wall-modal" id="wish-wall-dialog" aria-labelledby="wish-wall-title">
+      <button class="modal-close icon-button" type="button" data-close="wish-wall-dialog" aria-label="关闭心愿清单"><i data-lucide="x" aria-hidden="true"></i></button>
+      <p class="modal-kicker">YOUR CONSTELLATION</p>
+      <h2 id="wish-wall-title">你的心愿星空</h2>
+      <p class="modal-intro">每一颗被点亮的星，都住着一个认真的愿望。</p>
+      <div class="wish-list" id="wish-list"></div>
+      <div class="empty-wishes" id="empty-wishes">
+        <i data-lucide="stars" aria-hidden="true"></i>
+        <p>这里还在等第一颗星。</p>
+        <button class="text-button" id="empty-wish-button" type="button">写下第一个心愿</button>
+      </div>
+      <button class="clear-button" id="clear-wishes" type="button">清空心愿</button>
+    </dialog>
+
+    <dialog class="modal greeting-modal" id="greeting-dialog" aria-labelledby="greeting-dialog-title">
+      <button class="modal-close icon-button" type="button" data-close="greeting-dialog" aria-label="关闭祝福编辑"><i data-lucide="x" aria-hidden="true"></i></button>
+      <p class="modal-kicker">MAKE IT YOURS</p>
+      <h2 id="greeting-dialog-title">留下一句圣诞祝福</h2>
+      <p class="modal-intro">送给此刻打开这片星空的人，也送给未来的自己。</p>
+      <form id="greeting-form">
+        <label for="greeting-input">祝福语</label>
+        <textarea id="greeting-input" rows="3" minlength="2" maxlength="60" required></textarea>
+        <div class="field-meta"><span>显示在首页</span><span id="greeting-character-count">0 / 60</span></div>
+        <button class="primary-button modal-submit" type="submit">保存祝福 <i data-lucide="check" aria-hidden="true"></i></button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><i data-lucide="sparkles" aria-hidden="true"></i><span></span></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

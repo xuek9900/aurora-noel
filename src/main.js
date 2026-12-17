@@ -1,0 +1,342 @@
+import './style.css';
+import {
+  createIcons, ArrowUpRight, Check, Maximize, Minimize, Pause, Play,
+  PenLine, RotateCcw, RotateCw, Scan, Settings, Sparkle, Sparkles, Stars, Volume2, VolumeX, X,
+} from 'lucide';
+import { createChristmasScene } from './scene.js';
+
+const iconSet = { ArrowUpRight, Check, Maximize, Minimize, Pause, Play, PenLine, RotateCcw, RotateCw, Scan, Settings, Sparkle, Sparkles, Stars, Volume2, VolumeX, X };
+const refreshIcons = () => createIcons({ icons: iconSet, attrs: { 'stroke-width': 1.6 } });
+refreshIcons();
+
+const $ = (selector) => document.querySelector(selector);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const WISH_KEY = 'aurora-noel-wishes-v1';
+const GREETING_KEY = 'aurora-noel-greeting-v1';
+const THEME_KEY = 'aurora-noel-theme-v1';
+let toastTimer;
+let clearTimer;
+let sceneApi;
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+function writeStorage(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* The experience still works when storage is unavailable. */ }
+}
+function showToast(message) {
+  const toast = $('#toast');
+  toast.querySelector('span').textContent = message;
+  toast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('visible'), 2800);
+}
+function openDialog(dialog, focusTarget) {
+  document.querySelectorAll('dialog[open]').forEach((item) => item.close());
+  dialog.showModal();
+  requestAnimationFrame(() => focusTarget?.focus());
+}
+function closeDialog(id) { document.getElementById(id)?.close(); }
+
+document.querySelectorAll('[data-close]').forEach((button) => {
+  button.addEventListener('click', () => closeDialog(button.dataset.close));
+});
+document.querySelectorAll('dialog').forEach((dialog) => {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    if (outside) dialog.close();
+  });
+});
+
+const storedWishes = readStorage(WISH_KEY, []);
+let wishes = Array.isArray(storedWishes) ? storedWishes.filter((wish) => wish && typeof wish.text === 'string').slice(0, 100) : [];
+const defaultGreeting = '愿这个圣诞，有人为你留一盏灯，也有漫天星光回应你的心愿。';
+const storedGreeting = readStorage(GREETING_KEY, defaultGreeting);
+$('#greeting-text').textContent = typeof storedGreeting === 'string' && storedGreeting.trim() ? storedGreeting : defaultGreeting;
+
+function renderWishes() {
+  $('#wish-count').textContent = String(wishes.length);
+  const list = $('#wish-list');
+  const empty = $('#empty-wishes');
+  const clear = $('#clear-wishes');
+  list.replaceChildren();
+  empty.hidden = wishes.length > 0;
+  list.hidden = wishes.length === 0;
+  clear.hidden = wishes.length === 0;
+  wishes.forEach((wish) => {
+    const item = document.createElement('article');
+    item.className = 'wish-item';
+    const text = document.createElement('p');
+    text.textContent = wish.text;
+    const footer = document.createElement('footer');
+    const name = document.createElement('span');
+    name.textContent = wish.name ? `— ${wish.name}` : '— 匿名心愿';
+    const date = document.createElement('time');
+    const parsedDate = new Date(wish.date);
+    date.textContent = Number.isNaN(parsedDate.getTime()) ? '这个圣诞' : parsedDate.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+    footer.append(name, date);
+    const icon = document.createElement('i');
+    icon.dataset.lucide = 'sparkle';
+    icon.setAttribute('aria-hidden', 'true');
+    item.append(text, footer, icon);
+    list.append(item);
+  });
+  refreshIcons();
+}
+renderWishes();
+
+$('#settings-toggle').addEventListener('click', () => {
+  openDialog($('#settings-dialog'), $('.settings-modal .theme-dot.selected'));
+});
+$('#wish-button').addEventListener('click', () => openDialog($('#wish-dialog'), $('#wish-input')));
+$('#wish-wall-button').addEventListener('click', () => openDialog($('#wish-wall-dialog')));
+$('#empty-wish-button').addEventListener('click', () => openDialog($('#wish-dialog'), $('#wish-input')));
+$('#wish-input').addEventListener('input', (event) => {
+  $('#wish-character-count').textContent = `${event.target.value.length} / 80`;
+  event.target.setCustomValidity('');
+});
+$('#wish-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = $('#wish-input').value.trim();
+  if (text.length < 2) {
+    $('#wish-input').setCustomValidity('请至少写下 2 个字。');
+    $('#wish-input').reportValidity();
+    return;
+  }
+  const wish = {
+    id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+    text,
+    name: $('#wish-name').value.trim().slice(0, 16),
+    date: new Date().toISOString(),
+  };
+  wishes.unshift(wish);
+  writeStorage(WISH_KEY, wishes);
+  renderWishes();
+  sceneApi?.addWish();
+  event.target.reset();
+  $('#wish-character-count').textContent = '0 / 80';
+  closeDialog('wish-dialog');
+  showToast('心愿已放进星空，今晚会有一颗星为你亮起。');
+});
+
+$('#clear-wishes').addEventListener('click', () => {
+  const button = $('#clear-wishes');
+  if (button.dataset.confirm !== 'true') {
+    button.dataset.confirm = 'true';
+    button.textContent = '再点一次，确认清空';
+    clearTimeout(clearTimer);
+    clearTimer = setTimeout(() => {
+      button.dataset.confirm = 'false';
+      button.textContent = '清空心愿';
+    }, 3500);
+    return;
+  }
+  wishes = [];
+  writeStorage(WISH_KEY, wishes);
+  sceneApi?.clearWishes();
+  renderWishes();
+  button.dataset.confirm = 'false';
+  button.textContent = '清空心愿';
+  closeDialog('wish-wall-dialog');
+  showToast('心愿清单已清空，新的星空正在等你。');
+});
+
+$('#edit-greeting-button').addEventListener('click', () => {
+  $('#greeting-input').value = $('#greeting-text').textContent;
+  $('#greeting-character-count').textContent = `${$('#greeting-input').value.length} / 60`;
+  openDialog($('#greeting-dialog'), $('#greeting-input'));
+});
+$('#greeting-input').addEventListener('input', (event) => {
+  $('#greeting-character-count').textContent = `${event.target.value.length} / 60`;
+  event.target.setCustomValidity('');
+});
+$('#greeting-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const greeting = $('#greeting-input').value.trim();
+  if (greeting.length < 2) {
+    $('#greeting-input').setCustomValidity('请至少写下 2 个字。');
+    $('#greeting-input').reportValidity();
+    return;
+  }
+  $('#greeting-text').textContent = greeting;
+  writeStorage(GREETING_KEY, greeting);
+  closeDialog('greeting-dialog');
+  showToast('你的圣诞祝福已经保存。');
+});
+
+function applyTheme(theme, notify = false) {
+  const validTheme = ['aurora', 'berry', 'gold'].includes(theme) ? theme : 'aurora';
+  document.body.dataset.theme = validTheme;
+  $('meta[name="theme-color"]').content = { aurora: '#071d1e', berry: '#1d1519', gold: '#1d1c16' }[validTheme];
+  document.querySelectorAll('[data-theme].theme-dot').forEach((button) => {
+    const selected = button.dataset.theme === validTheme;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  sceneApi?.setTheme(validTheme);
+  writeStorage(THEME_KEY, validTheme);
+  if (notify) showToast('主题色已同步到页面与场景。');
+}
+document.querySelectorAll('.theme-dot').forEach((button) => button.addEventListener('click', () => applyTheme(button.dataset.theme, true)));
+const storedTheme = readStorage(THEME_KEY, 'aurora');
+applyTheme(typeof storedTheme === 'string' ? storedTheme : 'aurora');
+
+function updateMotionButton() {
+  const enabled = sceneApi?.getMotionEnabled() ?? false;
+  const button = $('#motion-toggle');
+  button.setAttribute('aria-pressed', String(!enabled));
+  button.setAttribute('aria-label', enabled ? '暂停自动旋转' : '开启自动旋转');
+  button.title = enabled ? '暂停自动旋转' : '开启自动旋转';
+  button.innerHTML = `<i data-lucide="${enabled ? 'pause' : 'play'}" aria-hidden="true"></i>`;
+  refreshIcons();
+}
+$('#motion-toggle').addEventListener('click', () => {
+  if (!sceneApi) return;
+  const enabled = !sceneApi.getMotionEnabled();
+  sceneApi.setMotion(enabled);
+  updateMotionButton();
+  showToast(enabled ? '小镇开始慢慢旋转。' : '已暂停，好好看看这一刻。');
+});
+$('#rotate-left').addEventListener('click', () => sceneApi?.rotate(-1));
+$('#rotate-right').addEventListener('click', () => sceneApi?.rotate(1));
+$('#reset-scene').addEventListener('click', () => {
+  sceneApi?.reset();
+  showToast('已回到最初的雪景。');
+});
+$('#scene-nav').addEventListener('click', () => {
+  const sceneArea = $('.scene-area');
+  if (window.innerWidth <= 760) sceneArea.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+  sceneApi?.reset();
+  $('#scene-container canvas')?.focus({ preventScroll: true });
+});
+
+$('#fullscreen-toggle').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    else showToast('当前浏览器不支持全屏，可以横屏欣赏雪景。');
+  } catch {
+    showToast('暂时无法进入全屏，当前雪景不受影响。');
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  const button = $('#fullscreen-toggle');
+  const full = Boolean(document.fullscreenElement);
+  button.innerHTML = `<i data-lucide="${full ? 'minimize' : 'maximize'}" aria-hidden="true"></i>`;
+  button.setAttribute('aria-label', full ? '退出全屏' : '进入全屏');
+  button.title = full ? '退出全屏' : '进入全屏';
+  refreshIcons();
+});
+
+class ChristmasAudio {
+  constructor() {
+    this.context = null;
+    this.master = null;
+    this.timer = null;
+    this.enabled = false;
+    this.noteIndex = 0;
+  }
+  async start() {
+    if (!this.context) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) throw new Error('Web Audio unavailable');
+      this.context = new AudioContext();
+      this.master = this.context.createGain();
+      this.master.gain.value = 0;
+      const filter = this.context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1300;
+      this.master.connect(filter);
+      filter.connect(this.context.destination);
+      [130.81, 196, 261.63, 329.63].forEach((frequency, index) => {
+        const oscillator = this.context.createOscillator();
+        const gain = this.context.createGain();
+        oscillator.type = index % 2 ? 'sine' : 'triangle';
+        oscillator.frequency.value = frequency;
+        oscillator.detune.value = index * 2 - 3;
+        gain.gain.value = 0.035;
+        oscillator.connect(gain);
+        gain.connect(this.master);
+        oscillator.start();
+      });
+    }
+    await this.context.resume();
+    this.enabled = true;
+    this.master.gain.cancelScheduledValues(this.context.currentTime);
+    this.master.gain.setTargetAtTime(0.2, this.context.currentTime, 0.7);
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.bell(), 3600);
+    setTimeout(() => this.enabled && this.bell(), 500);
+  }
+  bell() {
+    if (!this.enabled || !this.context) return;
+    const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 523.25];
+    const now = this.context.currentTime;
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = notes[this.noteIndex % notes.length];
+    this.noteIndex += 1;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+    oscillator.connect(gain);
+    gain.connect(this.master);
+    oscillator.start(now);
+    oscillator.stop(now + 3);
+  }
+  stop() {
+    this.enabled = false;
+    clearInterval(this.timer);
+    if (this.master && this.context) this.master.gain.setTargetAtTime(0, this.context.currentTime, 0.15);
+  }
+}
+const audio = new ChristmasAudio();
+$('#sound-toggle').addEventListener('click', async () => {
+  const button = $('#sound-toggle');
+  if (audio.enabled) {
+    audio.stop();
+  } else {
+    try { await audio.start(); } catch { showToast('当前浏览器无法播放音乐。'); return; }
+  }
+  button.setAttribute('aria-pressed', String(audio.enabled));
+  button.setAttribute('aria-label', audio.enabled ? '关闭圣诞音乐' : '开启圣诞音乐');
+  button.innerHTML = `<i data-lucide="${audio.enabled ? 'volume-2' : 'volume-x'}" aria-hidden="true"></i><span>${audio.enabled ? '音乐已开' : '音乐已关'}</span>`;
+  refreshIcons();
+  showToast(audio.enabled ? '圣诞音乐已开启，愿这一刻温柔一点。' : '音乐已关闭。');
+});
+
+window.__SCENE_READY__ = false;
+try {
+  sceneApi = createChristmasScene($('#scene-container'), {
+    onReady: () => {
+      $('#scene-loading').classList.add('loaded');
+      window.__SCENE_READY__ = true;
+    },
+    onError: (message) => {
+      $('#scene-loading').classList.remove('loaded');
+      $('#scene-loading').textContent = message;
+    },
+  });
+  sceneApi.setTheme(document.body.dataset.theme);
+  sceneApi.restoreWishes(wishes.length);
+  updateMotionButton();
+} catch (error) {
+  $('#scene-loading').innerHTML = '<span></span> 当前设备未能开启 3D 雪景，仍可写下并保存心愿。';
+  $('#scene-loading').classList.remove('loaded');
+  document.querySelectorAll('.scene-buttons button').forEach((button) => { button.disabled = true; });
+}
+
+window.__CHRISTMAS_APP__ = {
+  get wishes() { return wishes; },
+  getStats: () => sceneApi?.getStats() || null,
+  addWish: () => sceneApi?.addWish(),
+  setTheme: applyTheme,
+};
