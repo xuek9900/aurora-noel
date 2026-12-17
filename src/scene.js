@@ -1292,7 +1292,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         vNormal = normalize(normalMatrix * normal);
         vView = normalize(-mvPosition.xyz);
-        gl_Position = projectionMatrix * mvPosition;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
@@ -1414,6 +1414,67 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
   let currentStarColor = new THREE.Color(initialPalette.star);
   const meteors = [1.5, 4, 6.5].map((cooldown) => createMeteor(cooldown));
   scene.add(...meteors.map((meteor) => meteor.mesh));
+  const WISH_TRAIL_POINTS = 36;
+
+  function createWishTrail(position) {
+    const positions = new Float32Array(WISH_TRAIL_POINTS * 3);
+    const colors = new Float32Array(WISH_TRAIL_POINTS * 3);
+    for (let i = 0; i < WISH_TRAIL_POINTS; i += 1) {
+      positions[i * 3] = position.x;
+      positions[i * 3 + 1] = position.y;
+      positions[i * 3 + 2] = position.z;
+      const fade = (i / (WISH_TRAIL_POINTS - 1)) ** 1.8;
+      colors[i * 3] = fade;
+      colors[i * 3 + 1] = fade;
+      colors[i * 3 + 2] = fade * 0.92;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const lineMaterial = new THREE.LineBasicMaterial({
+      color: currentStarColor, vertexColors: true, transparent: true, opacity: 0.62,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const pointsMaterial = new THREE.PointsMaterial({
+      color: currentStarColor, size: 0.16, map: glowTexture, vertexColors: true,
+      transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending,
+      depthWrite: false, toneMapped: false,
+    });
+    const line = new THREE.Line(geometry, lineMaterial);
+    const points = new THREE.Points(geometry, pointsMaterial);
+    line.frustumCulled = false;
+    points.frustumCulled = false;
+    line.renderOrder = 3;
+    points.renderOrder = 3;
+    const group = new THREE.Group();
+    group.add(line, points);
+    wishGroup.add(group);
+    return { group, geometry, lineMaterial, pointsMaterial, lastSample: -1 };
+  }
+
+  function updateWishTrail(sprite) {
+    const trail = sprite.userData.trail;
+    const positions = trail.geometry.attributes.position.array;
+    if (elapsed - trail.lastSample >= 1 / 30) {
+      positions.copyWithin(0, 3);
+      trail.lastSample = elapsed;
+    }
+    const head = positions.length - 3;
+    positions[head] = sprite.position.x;
+    positions[head + 1] = sprite.position.y;
+    positions[head + 2] = sprite.position.z;
+    trail.geometry.attributes.position.needsUpdate = true;
+  }
+
+  function removeWishStar(sprite) {
+    wishGroup.remove(sprite);
+    sprite.material.dispose();
+    const trail = sprite.userData.trail;
+    wishGroup.remove(trail.group);
+    trail.geometry.dispose();
+    trail.lineMaterial.dispose();
+    trail.pointsMaterial.dispose();
+  }
 
   function addWish() {
     treePulseStart = elapsed;
@@ -1426,16 +1487,18 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     sprite.position.set(Math.cos(angle) * radius, 1.8 + (wishTotal % 5) * 0.72, Math.sin(angle) * 1.5 - 1.5);
     const size = 0.42 + (wishTotal % 3) * 0.08;
     sprite.scale.set(size, size, 1);
+    sprite.renderOrder = 4;
     sprite.userData.baseSize = size;
     sprite.userData.phase = rand() * TAU;
+    sprite.userData.baseAngle = angle;
+    sprite.userData.orbitRadius = radius;
+    sprite.userData.baseY = sprite.position.y;
+    sprite.userData.orbitSpeed = 0.18 + (wishTotal % 4) * 0.012;
+    sprite.userData.trail = createWishTrail(sprite.position);
     wishGroup.add(sprite);
     wishStars.push(sprite);
     wishTotal += 1;
-    if (wishStars.length > 30) {
-      const oldest = wishStars.shift();
-      wishGroup.remove(oldest);
-      oldest.material.dispose();
-    }
+    if (wishStars.length > 30) removeWishStar(wishStars.shift());
     createBurst(sprite.position, 0.8);
   }
 
@@ -1608,8 +1671,16 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       auroraMaterials.forEach((material) => { material.uniforms.uTime.value = elapsed; });
       meteors.forEach((meteor) => meteor.update(dt, camera, currentStarColor));
       wishStars.forEach((sprite) => {
-        const pulse = 1 + Math.sin(elapsed * 1.5 + sprite.userData.phase) * 0.16;
-        sprite.scale.setScalar(sprite.userData.baseSize * pulse);
+        const data = sprite.userData;
+        const angle = data.baseAngle + elapsed * data.orbitSpeed;
+        sprite.position.set(
+          Math.cos(angle) * data.orbitRadius,
+          data.baseY + Math.sin(elapsed * 0.62 + data.phase) * 0.32,
+          Math.sin(angle) * 1.65 - 1.5,
+        );
+        const pulse = 1 + Math.sin(elapsed * 1.5 + data.phase) * 0.16;
+        sprite.scale.setScalar(data.baseSize * pulse);
+        updateWishTrail(sprite);
       });
       for (let b = bursts.length - 1; b >= 0; b -= 1) {
         const burst = bursts[b];
@@ -1666,7 +1737,11 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       const palette = PALETTES[name] || PALETTES.aurora;
       scene.fog.color.setHex(palette.sky);
       currentStarColor = new THREE.Color(palette.star);
-      wishStars.forEach((sprite) => sprite.material.color.copy(currentStarColor));
+      wishStars.forEach((sprite) => {
+        sprite.material.color.copy(currentStarColor);
+        sprite.userData.trail.lineMaterial.color.copy(currentStarColor);
+        sprite.userData.trail.pointsMaterial.color.copy(currentStarColor);
+      });
       auroraMaterials.forEach((material) => {
         material.uniforms.uColorA.value.setHex(palette.auroraA);
         material.uniforms.uColorB.value.setHex(palette.auroraB);
@@ -1677,10 +1752,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     },
     reset() { controls.reset(); },
     clearWishes() {
-      wishStars.forEach((sprite) => {
-        wishGroup.remove(sprite);
-        sprite.material.dispose();
-      });
+      wishStars.forEach(removeWishStar);
       wishStars.length = 0;
       wishTotal = 0;
     },
@@ -1692,11 +1764,25 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
         snowRadiusSum += radius;
         snowMaxRadius = Math.max(snowMaxRadius, radius);
       }
+      const primaryWish = wishStars[0];
+      let primaryWishTrailSpread = 0;
+      if (primaryWish) {
+        const positions = primaryWish.userData.trail.geometry.attributes.position.array;
+        const head = positions.length - 3;
+        primaryWishTrailSpread = Math.hypot(
+          positions[head] - positions[0],
+          positions[head + 1] - positions[1],
+          positions[head + 2] - positions[2],
+        );
+      }
       return {
         fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         snowCount, snowMaxRadius: Number(snowMaxRadius.toFixed(3)),
         snowMeanRadius: Number((snowRadiusSum / snowCount).toFixed(3)),
         wishes: wishTotal, activeBursts: bursts.length,
+        wishTrailCount: wishStars.length, wishTrailPoints: WISH_TRAIL_POINTS,
+        primaryWishStar: primaryWish?.position.toArray() || null,
+        primaryWishTrailSpread: Number(primaryWishTrailSpread.toFixed(4)),
         fireflyCount, treeOrnamentCount: ornamentCount,
         treeParticleCount, treeIsParticle: true,
         treePulse: Number(particleTreeMaterial.uniforms.uPulse.value.toFixed(3)),
