@@ -238,16 +238,16 @@ document.addEventListener('fullscreenchange', () => {
 // Gentle recorded Christmas instrumentals, licensed CC BY 3.0 by Kevin MacLeod.
 const MUSIC_TRACKS = [
   {
+    id: 'jingle-bells-piano',
+    title: 'Jingle Bells',
+    shortTitle: '铃儿响叮当 · 钢琴版',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/4/4d/Jingle_Bells_%28ISRC_USUAN1100187%29.mp3',
+  },
+  {
     id: 'silent-night',
     title: 'Silent Night',
     shortTitle: '平安夜',
     src: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Silent_Night_%28Kevin_MacLeod%29_%28ISRC_USUAN1100075%29.oga',
-  },
-  {
-    id: 'jingle-bells-calm',
-    title: 'Jingle Bells Calm',
-    shortTitle: '静谧铃儿响叮当',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/4/4f/Jingle_Bells_%28Calm%29_%28Kevin_MacLeod%29_%28ISRC_USUAN1100188%29.oga',
   },
   {
     id: 'deck-the-halls-a',
@@ -321,6 +321,7 @@ function updateAudioUI() {
   $('#track-toggle').title = `下一首：${nextTrack.shortTitle}`;
   refreshIcons();
 }
+updateAudioUI();
 function setAudioBusy(busy) {
   [$('#sound-toggle'), $('#track-toggle')].forEach((button) => {
     button.disabled = busy;
