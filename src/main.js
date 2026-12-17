@@ -154,7 +154,7 @@ $('#edit-greeting-button').addEventListener('click', () => {
   openDialog($('#greeting-dialog'), $('#greeting-input'));
 });
 $('#greeting-input').addEventListener('input', (event) => {
-  $('#greeting-character-count').textContent = `${event.target.value.length} / 60`;
+  $('#greeting-character-count').textContent = `${$('#greeting-input').value.length} / 60`;
   event.target.setCustomValidity('');
 });
 $('#greeting-form').addEventListener('submit', (event) => {
@@ -235,7 +235,7 @@ document.addEventListener('fullscreenchange', () => {
   refreshIcons();
 });
 
-// Gentle recorded Christmas instrumentals, licensed CC BY 3.0 by Kevin MacLeod.
+// Recorded Christmas piano-led instrumentals, licensed CC BY 3.0 by Kevin MacLeod.
 const MUSIC_TRACKS = [
   {
     id: 'jingle-bells-piano',
@@ -244,16 +244,16 @@ const MUSIC_TRACKS = [
     src: 'https://upload.wikimedia.org/wikipedia/commons/4/4d/Jingle_Bells_%28ISRC_USUAN1100187%29.mp3',
   },
   {
-    id: 'silent-night',
-    title: 'Silent Night',
-    shortTitle: '平安夜',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Silent_Night_%28Kevin_MacLeod%29_%28ISRC_USUAN1100075%29.oga',
+    id: 'oh-christmas-tree',
+    title: 'Oh, Christmas Tree',
+    shortTitle: '圣诞树之歌 · 钢琴版',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/9/99/Oh%2C_Christmas_Tree_%28ISRC_USUAN1100366%29.mp3',
   },
   {
-    id: 'deck-the-halls-a',
-    title: 'Deck the Halls A',
-    shortTitle: '悠扬圣诞颂',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/d/d9/Deck_the_Halls_A_%28Kevin_MacLeod%29_%28ISRC_USUAN1100263%29.oga',
+    id: 'up-on-a-housetop',
+    title: 'Up on a Housetop',
+    shortTitle: '屋顶圣诞 · 钢琴版',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/3/35/Up_on_a_Housetop_%28ISRC_USUAN1100365%29.mp3',
   },
 ];
 
