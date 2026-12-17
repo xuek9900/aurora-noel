@@ -429,6 +429,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.31, 0.04), materials.windowFrame);
       mullion.position.copy(frame.position);
       mullion.position.z += side ? 0 : 0.025;
+      mullion.position.x += side ? 0.025 : 0;
       mullion.rotation.y = side ? Math.PI / 2 : 0;
       house.add(mullion);
     };
@@ -455,6 +456,8 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     { x: 1.82, z: 0.58, scale: 0.82, rotation: -0.38, color: 0x305d58 },
     { x: 1.2, z: -1.65, scale: 0.72, rotation: -0.58, color: 0x71343b },
   ].forEach(createHouse);
+
+
 
   // The reference tree's soft-core light particles, scaled to the snow globe.
   const tree = new THREE.Group();
@@ -1351,6 +1354,8 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     sky.add(ribbon);
     auroraMaterials.push(material);
   }
+
+
 
   const starPositions = [];
   for (let i = 0; i < 1000; i += 1) {
