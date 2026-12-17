@@ -316,6 +316,9 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 .theme-option { display: flex; min-height: 72px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: 11px; }
 .settings-actions { display: grid; gap: 12px; }
 .settings-actions .primary-button, .settings-actions .secondary-button { width: 100%; }
+.music-credits { margin: 24px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; text-align: center; }
+.music-credits a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; transition: color 180ms ease-out; }
+.music-credits a:hover { color: var(--text); }
 .theme-dot { position: relative; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; transition: border-color 180ms ease-out, transform 180ms ease-out; }
 .theme-dot::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--ice-300); }
 .theme-dot.berry::before { background: var(--berry-400); }
@@ -371,7 +374,7 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 .wish-item svg { position: absolute; top: 16px; right: 16px; width: 12px; height: 12px; color: var(--warm); }
 .empty-wishes { display: grid; min-height: 180px; place-items: center; align-content: center; gap: 10px; color: var(--muted); text-align: center; }
 .empty-wishes > svg { width: 36px; height: 36px; color: var(--warm); }
-.empty-wishes p { margin: 0; font-size: 14px; }
+.empty-wishes p { font-size: 14px; }
 .clear-button { display: block; min-height: 44px; margin: 24px auto 0; padding: 0 12px; border: 0; color: var(--muted); background: transparent; font-size: 11px; text-decoration: underline; text-underline-offset: 4px; }
 .clear-button:hover { color: var(--text); }
 .toast {

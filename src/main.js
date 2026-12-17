@@ -235,169 +235,77 @@ document.addEventListener('fullscreenchange', () => {
   refreshIcons();
 });
 
-// Traditional public-domain carols, arranged as gentle Web Audio instrumentals.
-const CHORDS = {
-  C: [48, 52, 55], F: [53, 57, 60], G: [55, 59, 62],
-  Am: [57, 60, 64], Dm: [50, 53, 57],
-};
+// Gentle recorded Christmas instrumentals, licensed CC BY 3.0 by Kevin MacLeod.
 const MUSIC_TRACKS = [
   {
-    id: 'jingle-bells', title: 'Jingle Bells', shortTitle: '铃儿响叮当', tempo: 126, beatsPerBar: 4,
-    notes: [
-      [76, 1, 'C'], [76, 1], [76, 2],
-      [76, 1, 'C'], [76, 1], [76, 2],
-      [76, 1, 'C'], [79, 1], [72, 1.5], [74, 0.5], [76, 4, 'C'],
-      [77, 1, 'F'], [77, 1], [77, 1.5], [77, 0.5],
-      [77, 1, 'C'], [76, 1], [76, 1], [76, 0.5], [76, 0.5],
-      [76, 1, 'G'], [74, 1], [74, 1], [76, 1], [74, 2, 'G'], [79, 2],
-      [77, 1, 'F'], [77, 1], [77, 1.5], [77, 0.5],
-      [77, 1, 'C'], [76, 1], [76, 1], [76, 0.5], [76, 0.5],
-      [79, 1, 'G'], [79, 1], [77, 1], [74, 1], [72, 4, 'C'],
-    ],
+    id: 'silent-night',
+    title: 'Silent Night',
+    shortTitle: '平安夜',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Silent_Night_%28Kevin_MacLeod%29_%28ISRC_USUAN1100075%29.oga',
   },
   {
-    id: 'we-wish-you', title: 'We Wish You a Merry Christmas', shortTitle: '祝你圣诞快乐', tempo: 112, beatsPerBar: 3,
-    notes: [
-      [67, 1],
-      [72, 1, 'C'], [72, 0.5], [74, 0.5], [71, 1],
-      [72, 1, 'Am'], [69, 1], [69, 1],
-      [74, 1, 'Dm'], [74, 0.5], [76, 0.5], [72, 1],
-      [74, 1, 'G'], [71, 1], [67, 1],
-      [76, 1, 'C'], [76, 0.5], [77, 0.5], [74, 1],
-      [76, 1, 'Am'], [72, 1], [69, 1],
-      [74, 1, 'G'], [67, 0.5], [67, 0.5], [69, 1],
-      [74, 1, 'G'], [71, 1], [72, 1], [72, 3, 'C'],
-      [72, 1, 'C'], [72, 1], [72, 1],
-      [72, 1, 'F'], [71, 1], [71, 1],
-      [69, 1, 'Am'], [69, 0.5], [69, 0.5], [67, 1],
-      [67, 1, 'G'], [69, 1], [74, 1],
-      [71, 1, 'G'], [71, 1], [72, 1], [72, 3, 'C'],
-    ],
+    id: 'jingle-bells-calm',
+    title: 'Jingle Bells Calm',
+    shortTitle: '静谧铃儿响叮当',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/4/4f/Jingle_Bells_%28Calm%29_%28Kevin_MacLeod%29_%28ISRC_USUAN1100188%29.oga',
   },
   {
-    id: 'deck-the-halls', title: 'Deck the Halls', shortTitle: 'Deck the Halls', tempo: 116, beatsPerBar: 4,
-    notes: [
-      [77, 0.75, 'C'], [76, 0.25], [77, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5],
-      [74, 0.5, 'G'], [76, 0.5], [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [74, 1],
-      [76, 0.5, 'C'], [77, 0.5], [79, 0.5], [76, 0.5], [77, 0.5], [79, 0.5], [81, 1],
-      [79, 0.5, 'G'], [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [74, 0.5], [72, 1, 'C'],
-      [77, 0.75, 'F'], [76, 0.25], [77, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5],
-      [74, 0.5, 'G'], [72, 0.5], [74, 0.5], [76, 0.5], [77, 0.5], [76, 0.5], [74, 1],
-      [76, 0.5, 'C'], [77, 0.5], [79, 0.5], [76, 0.5], [77, 0.5], [79, 0.5], [81, 1],
-      [79, 0.5, 'G'], [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [74, 0.5], [72, 1, 'C'],
-    ],
+    id: 'deck-the-halls-a',
+    title: 'Deck the Halls A',
+    shortTitle: '悠扬圣诞颂',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/d/d9/Deck_the_Halls_A_%28Kevin_MacLeod%29_%28ISRC_USUAN1100263%29.oga',
   },
 ];
 
 class ChristmasAudio {
   constructor() {
-    this.context = null;
-    this.master = null;
-    this.timer = null;
+    this.element = new Audio();
+    this.element.preload = 'metadata';
+    this.element.loop = true;
+    this.element.volume = 0.42;
     this.enabled = false;
     this.trackIndex = 0;
-    this.noteIndex = 0;
-    this.nextNoteTime = 0;
-    this.activeNodes = new Set();
-    this.scheduledNotes = 0;
+    this.element.src = this.track.src;
   }
   get track() { return MUSIC_TRACKS[this.trackIndex]; }
-  async initialize() {
-    if (this.context) return;
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) throw new Error('Web Audio unavailable');
-    this.context = new AudioContext();
-    this.master = this.context.createGain();
-    this.master.gain.value = 0;
-    const filter = this.context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 3600;
-    this.master.connect(filter);
-    filter.connect(this.context.destination);
-  }
   async start() {
-    await this.initialize();
-    await this.context.resume();
-    this.enabled = true;
-    this.master.gain.cancelScheduledValues(this.context.currentTime);
-    this.master.gain.setTargetAtTime(0.36, this.context.currentTime, 0.18);
-    this.restartSequence();
-  }
-  restartSequence() {
-    this.stopVoices();
-    clearInterval(this.timer);
-    this.noteIndex = 0;
-    this.nextNoteTime = this.context.currentTime + 0.08;
-    this.schedule();
-    this.timer = setInterval(() => this.schedule(), 90);
-  }
-  schedule() {
-    if (!this.enabled || !this.context) return;
-    const now = this.context.currentTime;
-    if (this.nextNoteTime < now - 0.25) {
-      this.noteIndex = 0;
-      this.nextNoteTime = now + 0.06;
+    try {
+      await this.element.play();
+      this.enabled = true;
+    } catch (error) {
+      this.enabled = false;
+      throw error;
     }
-    const secondsPerBeat = 60 / this.track.tempo;
-    while (this.nextNoteTime < now + 0.45) {
-      const [midi, beats, chordName] = this.track.notes[this.noteIndex];
-      const duration = beats * secondsPerBeat;
-      if (chordName) this.scheduleChord(CHORDS[chordName], this.nextNoteTime, this.track.beatsPerBar * secondsPerBeat);
-      this.scheduleTone(midi, this.nextNoteTime, duration * 0.9, 'triangle', 0.14);
-      this.scheduleTone(midi + 12, this.nextNoteTime, duration * 0.72, 'sine', 0.035);
-      this.scheduledNotes += 1;
-      this.nextNoteTime += duration;
-      this.noteIndex = (this.noteIndex + 1) % this.track.notes.length;
-    }
-  }
-  scheduleTone(midi, start, duration, type, volume) {
-    const oscillator = this.context.createOscillator();
-    const gain = this.context.createGain();
-    const end = start + Math.max(0.1, duration);
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(440 * (2 ** ((midi - 69) / 12)), start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0001, end);
-    oscillator.connect(gain);
-    gain.connect(this.master);
-    oscillator.start(start);
-    oscillator.stop(end + 0.04);
-    this.activeNodes.add(oscillator);
-    oscillator.onended = () => {
-      this.activeNodes.delete(oscillator);
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-  }
-  scheduleChord(chord, start, duration) {
-    chord.forEach((midi, index) => {
-      this.scheduleTone(midi + 12, start, duration * 0.92, 'sine', index === 0 ? 0.045 : 0.024);
-    });
-  }
-  stopVoices() {
-    this.activeNodes.forEach((node) => { try { node.stop(); } catch { /* Already ended. */ } });
-    this.activeNodes.clear();
   }
   stop() {
     this.enabled = false;
-    clearInterval(this.timer);
-    this.stopVoices();
-    if (this.master && this.context) this.master.gain.setTargetAtTime(0, this.context.currentTime, 0.08);
+    this.element.pause();
   }
-  nextTrack() {
+  async nextTrack() {
+    const shouldResume = this.enabled;
+    this.stop();
     this.trackIndex = (this.trackIndex + 1) % MUSIC_TRACKS.length;
-    if (this.enabled && this.context) this.restartSequence();
+    this.element.src = this.track.src;
+    this.element.load();
+    if (shouldResume) await this.start();
     return this.track;
   }
   getState() {
     return {
+      mode: 'html-audio',
       enabled: this.enabled,
       trackIndex: this.trackIndex,
       trackId: this.track.id,
       title: this.track.title,
-      scheduledNotes: this.scheduledNotes,
-      contextState: this.context?.state || 'not-created',
+      shortTitle: this.track.shortTitle,
+      currentTime: this.element.currentTime,
+      duration: Number.isFinite(this.element.duration) ? this.element.duration : null,
+      paused: this.element.paused,
+      readyState: this.element.readyState,
+      networkState: this.element.networkState,
+      loop: this.element.loop,
+      src: this.element.src,
+      error: this.element.error?.code || null,
     };
   }
 }
@@ -406,26 +314,48 @@ function updateAudioUI() {
   const state = audio.getState();
   const button = $('#sound-toggle');
   button.setAttribute('aria-pressed', String(state.enabled));
-  button.setAttribute('aria-label', state.enabled ? `关闭圣诞音乐，当前：${audio.track.shortTitle}` : '开启圣诞音乐');
+  button.setAttribute('aria-label', state.enabled ? `关闭圣诞轻音乐，当前：${audio.track.shortTitle}` : '开启圣诞轻音乐');
   button.innerHTML = `<i data-lucide="${state.enabled ? 'volume-2' : 'volume-x'}" aria-hidden="true"></i><span>${state.enabled ? audio.track.shortTitle : '音乐已关'}</span>`;
   const nextTrack = MUSIC_TRACKS[(audio.trackIndex + 1) % MUSIC_TRACKS.length];
-  $('#track-toggle').setAttribute('aria-label', `切换圣诞音乐，当前：${audio.track.shortTitle}`);
+  $('#track-toggle').setAttribute('aria-label', `切换圣诞轻音乐，当前：${audio.track.shortTitle}`);
   $('#track-toggle').title = `下一首：${nextTrack.shortTitle}`;
   refreshIcons();
+}
+function setAudioBusy(busy) {
+  [$('#sound-toggle'), $('#track-toggle')].forEach((button) => {
+    button.disabled = busy;
+    button.setAttribute('aria-busy', String(busy));
+  });
 }
 $('#sound-toggle').addEventListener('click', async () => {
   if (audio.enabled) {
     audio.stop();
   } else {
-    try { await audio.start(); } catch { showToast('当前浏览器无法播放音乐。'); return; }
+    setAudioBusy(true);
+    try {
+      await audio.start();
+    } catch {
+      showToast('轻音乐暂时加载失败，请检查网络后重试。');
+      updateAudioUI();
+      setAudioBusy(false);
+      return;
+    }
+    setAudioBusy(false);
   }
   updateAudioUI();
   showToast(audio.enabled ? `正在播放：${audio.track.shortTitle} · ${audio.track.title}` : '音乐已关闭。');
 });
-$('#track-toggle').addEventListener('click', () => {
-  const track = audio.nextTrack();
-  updateAudioUI();
-  showToast(`已切换：${track.shortTitle}${audio.enabled ? '' : '，点击音乐按钮播放'}`);
+$('#track-toggle').addEventListener('click', async () => {
+  setAudioBusy(true);
+  try {
+    const track = await audio.nextTrack();
+    showToast(`已切换：${track.shortTitle}${audio.enabled ? '' : '，点击音乐按钮播放'}`);
+  } catch {
+    showToast(`已选择${audio.track.shortTitle}，但音频暂时加载失败，请稍后重试。`);
+  } finally {
+    updateAudioUI();
+    setAudioBusy(false);
+  }
 });
 
 window.__SCENE_READY__ = false;
