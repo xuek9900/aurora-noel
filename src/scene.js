@@ -96,6 +96,48 @@ function makeStarTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+function makeChristmasTextPositions(count) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 200px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+  ctx.fillText('圣诞快乐', canvas.width / 2, canvas.height / 2 + 4);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const samples = [];
+  let minX = canvas.width;
+  let maxX = 0;
+  let minY = canvas.height;
+  let maxY = 0;
+  for (let y = 0; y < canvas.height; y += 3) {
+    for (let x = 0; x < canvas.width; x += 3) {
+      if (pixels[(y * canvas.width + x) * 4 + 3] < 90) continue;
+      samples.push([x, y]);
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  const positions = new Float32Array(count * 3);
+  const textRand = seededRandom(25122026);
+  const textWidth = 5.25;
+  const sourceWidth = Math.max(1, maxX - minX);
+  const sourceHeight = Math.max(1, maxY - minY);
+  const textHeight = textWidth * sourceHeight / sourceWidth;
+  for (let i = 0; i < count; i += 1) {
+    const sample = samples[Math.floor(textRand() * samples.length)] || [canvas.width / 2, canvas.height / 2];
+    positions[i * 3] = ((sample[0] - minX) / sourceWidth - 0.5) * textWidth + (textRand() - 0.5) * 0.009;
+    positions[i * 3 + 1] = 4.02 + (0.5 - (sample[1] - minY) / sourceHeight) * textHeight + (textRand() - 0.5) * 0.009;
+    positions[i * 3 + 2] = 0.28 + (textRand() - 0.5) * 0.075;
+  }
+  return positions;
+}
+
 function makeLabelTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
@@ -267,7 +309,7 @@ function createMeteor(initialCooldown) {
   };
 }
 
-export function createChristmasScene(container, { onReady, onError } = {}) {
+export function createChristmasScene(container, { onReady, onError, onMorphChange } = {}) {
   const rand = seededRandom();
   const glowTexture = makeGlowTexture();
   const starTexture = makeStarTexture();
@@ -453,8 +495,6 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
 
   [
     { x: -1.9, z: 0.65, scale: 0.92, rotation: 0.35, color: 0x854346 },
-    { x: 1.82, z: 0.58, scale: 0.82, rotation: -0.38, color: 0x305d58 },
-    { x: 1.2, z: -1.65, scale: 0.72, rotation: -0.58, color: 0x71343b },
   ].forEach(createHouse);
 
 
@@ -482,6 +522,8 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       uOpacity: { value: 0.96 },
       uPulse: { value: 1 },
       uDensity: { value: 0.82 },
+      uMorph: { value: 0 },
+      uTextYaw: { value: 0 },
       uPalette: { value: TREE_PARTICLE_PALETTES.aurora.map((rgb) => new THREE.Color(...rgb)) },
     },
     vertexShader: `
@@ -490,8 +532,11 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       uniform float uMotion;
       uniform float uOpacity;
       uniform float uPulse;
+      uniform float uMorph;
+      uniform float uTextYaw;
       uniform vec3 uPalette[5];
       attribute vec3 aColorSpec;
+      attribute vec3 aTextPosition;
       attribute float aSize;
       attribute float aPhase;
       attribute float aKind;
@@ -520,11 +565,18 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       }
       void main() {
         vec3 p = position;
-        p.xz = rotate2d(p.xz, uTime * 0.065 * uMotion);
+        p.xz = rotate2d(p.xz, uTime * 0.065 * uMotion * (1.0 - uMorph));
         float taper = clamp((3.84 - p.y) / 0.98, 0.0, 1.0);
-        p.xz += 0.005 * taper * uMotion * vec2(
+        p.xz += 0.005 * taper * uMotion * (1.0 - uMorph) * vec2(
           sin(uTime * 1.2 + aPhase), cos(uTime * 1.1 + aPhase)
         );
+        vec3 textPosition = aTextPosition;
+        textPosition.xz = rotate2d(textPosition.xz, uTextYaw);
+        float morph = uMorph * uMorph * (3.0 - 2.0 * uMorph);
+        float flightArc = sin(morph * 3.1415926);
+        p = mix(p, textPosition, morph);
+        p.y += flightArc * (0.72 + 0.32 * sin(aPhase));
+        p.x += flightArc * 0.14 * sin(aPhase * 2.3 + uTime * 0.8) * uMotion;
         vBoost = 0.0;
         if (aKind < 2.5) {
           float h = clamp((p.y - 0.48) / 3.36, 0.0, 1.0);
@@ -536,7 +588,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
           if (d2 > 0.5) d2 -= 1.0; else if (d2 < -0.5) d2 += 1.0;
           float w1 = exp(-pow(d1 * (d1 > 0.0 ? 28.0 : 10.5), 2.0));
           float w2 = exp(-pow(d2 * (d2 > 0.0 ? 28.0 : 10.5), 2.0)) * 0.65;
-          vBoost = (w1 + w2) * uPulse * (aKind > 1.5 ? 0.92 : 0.52);
+          vBoost = (w1 + w2) * uPulse * (aKind > 1.5 ? 0.92 : 0.52) * (1.0 - morph);
         }
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
         vec4 clip = projectionMatrix * mvPosition;
@@ -545,15 +597,18 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
         if (aKind < 1.5) size *= 1.12;
         if (vBoost > 0.01) size *= 1.0 + min(0.55, vBoost * 0.30);
         float maxSize = aKind > 9.5 ? 18.0 : 12.0;
-        gl_PointSize = clamp(size, 1.25, maxSize);
+        gl_PointSize = clamp(size * mix(1.0, 1.42, morph), 1.25, maxSize + morph * 2.0);
         vec3 color = roleColor(aColorSpec.x, aColorSpec.z, p.y) * aColorSpec.y * uOpacity;
         vec4 axisClip = projectionMatrix * vec4(modelViewMatrix[3].xyz + modelViewMatrix[1].xyz * p.y, 1.0);
         float facing = clamp((axisClip.w - clip.w) / max(length(p.xz), 0.05), -1.0, 1.0);
+        float facingLight = 1.0;
         if (aKind < 2.5 || (aKind > 7.5 && aKind < 8.5)) {
-          color *= 0.48 + 0.52 * smoothstep(-0.65, 0.65, facing);
+          facingLight = 0.48 + 0.52 * smoothstep(-0.65, 0.65, facing);
         } else if ((aKind > 2.5 && aKind < 3.5) || (aKind > 10.5 && aKind < 11.5)) {
-          color *= 0.78 + 0.22 * smoothstep(-0.65, 0.65, facing);
+          facingLight = 0.78 + 0.22 * smoothstep(-0.65, 0.65, facing);
         }
+        color *= mix(facingLight, 1.0, morph);
+        color = mix(color, vec3(3.4, 2.6, 1.2) * (0.75 + 0.25 * aColorSpec.y), morph * 0.86);
         float depth = clamp((clip.w - 8.0) / 28.0, 0.0, 1.0);
         color *= mix(1.12, 0.72, depth);
         vColor = color;
@@ -712,7 +767,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     const r = radius - layer * width * 0.38 + particleNormal(0, 0.022 * Math.sqrt(1 - t) + 0.001);
     const py = y + layer * width + particleNormal(0, 0.017 * Math.sqrt(1 - t) + 0.001);
     const brightness = particleRange(0.85, 1.15) * (0.4 + 0.6 * ease(t / 0.12));
-    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), 2, brightness, 0.3, particleRange(0.048, 0.092), 2);
+    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), role, 2, brightness, 0.3, particleRange(0.048, 0.092), 2);
   }
   for (let i = 0; i < qualityCount(20000); i += 1) {
     const t = sampleSpiral(0, 0.94);
@@ -729,7 +784,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     const [radius, angle, y] = spiralPoint(t, Math.PI);
     const py = y + particleRange(-0.5, 0.5) * branchWidth(t);
     const r = radius + particleNormal(0, 0.014 * Math.sqrt(1 - t));
-    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), 0, 0.85 * ease((t - 0.81) / 0.075), 0.25, particleRange(0.048, 0.087), 2);
+    addParticle(r * Math.cos(angle), py, r * Math.sin(angle), role, 0, 0.85 * ease((t - 0.81) / 0.075), 0.25, particleRange(0.048, 0.087), 2);
   }
   for (let i = 0; i < qualityCount(25000); i += 1) {
     const t = Math.pow(treeParticleRand(), 1.25) * 0.96;
@@ -757,8 +812,10 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     addParticle(r * Math.cos(angle), y, r * Math.sin(angle), role, 1.35, 0.25, particleRange(0.33, 0.6), 10, particleRange(0.2, 1.3));
   }
   const treeParticleCount = particleKinds.length;
+  const treeTextPositions = makeChristmasTextPositions(treeParticleCount);
   const particleTreeGeometry = new THREE.BufferGeometry();
   particleTreeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(particlePositions, 3));
+  particleTreeGeometry.setAttribute('aTextPosition', new THREE.BufferAttribute(treeTextPositions, 3));
   particleTreeGeometry.setAttribute('aColorSpec', new THREE.Float32BufferAttribute(particleSpecs, 3));
   particleTreeGeometry.setAttribute('aSize', new THREE.Float32BufferAttribute(particleSizes, 1));
   particleTreeGeometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(particlePhases, 1));
@@ -766,6 +823,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
   particleTreeGeometry.setAttribute('aSpeed', new THREE.Float32BufferAttribute(particleSpeeds, 1));
   particleTreeGeometry.computeBoundingSphere();
   const particleTree = new THREE.Points(particleTreeGeometry, particleTreeMaterial);
+  particleTree.frustumCulled = false;
   particleTree.renderOrder = 1;
   tree.add(particleTree);
   let treePulseStart = -100;
@@ -1027,7 +1085,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     village.add(lantern);
   }
 
-  // A double swing sits directly in front of the tree, with a couple sharing the bench.
+  // The double swing shares the open snow on the right of the tree.
   function cylinderBetween(group, start, end, radius, material, segments = 10) {
     const from = new THREE.Vector3(...start);
     const to = new THREE.Vector3(...end);
@@ -1043,7 +1101,8 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
   }
 
   const swing = new THREE.Group();
-  swing.position.set(0, groundY + 0.02, 2.0);
+  swing.position.set(1.72, groundY + 0.02, 1.22);
+  swing.rotation.y = -0.32;
   swing.scale.setScalar(0.72);
   village.add(swing);
   const swingWood = new THREE.MeshStandardMaterial({ color: 0x76503b, roughness: 0.72, metalness: 0.04 });
@@ -1414,6 +1473,194 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
   let currentStarColor = new THREE.Color(initialPalette.star);
   const meteors = [1.5, 4, 6.5].map((cooldown) => createMeteor(cooldown));
   scene.add(...meteors.map((meteor) => meteor.mesh));
+
+  // Reusable rockets and sparks keep the celebration outside the glass globe.
+  const fireworkRand = seededRandom(17122026);
+  const FIREWORK_SPARK_COUNT = 144;
+  const FIREWORK_TRAIL_POINTS = 20;
+  const fireworkColors = [];
+  let fireworkLaunches = 0;
+  let nextFireworkIn = 0.65;
+  let previousFireworkHue = fireworkRand();
+
+  function createFirework() {
+    const trailPositions = new Float32Array(FIREWORK_TRAIL_POINTS * 3);
+    const trailColors = new Float32Array(FIREWORK_TRAIL_POINTS * 3);
+    for (let i = 0; i < FIREWORK_TRAIL_POINTS; i += 1) {
+      const fade = (i / (FIREWORK_TRAIL_POINTS - 1)) ** 1.7;
+      trailColors[i * 3] = fade;
+      trailColors[i * 3 + 1] = fade;
+      trailColors[i * 3 + 2] = fade;
+    }
+    const trailGeometry = new THREE.BufferGeometry();
+    trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage));
+    trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+    const trailMaterial = new THREE.LineBasicMaterial({
+      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.78,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const trail = new THREE.Line(trailGeometry, trailMaterial);
+    trail.frustumCulled = false;
+
+    const rocketGeometry = new THREE.BufferGeometry();
+    rocketGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage));
+    const rocketMaterial = new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.28, map: glowTexture, transparent: true, opacity: 1,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const rocket = new THREE.Points(rocketGeometry, rocketMaterial);
+    rocket.frustumCulled = false;
+
+    const burstGeometry = new THREE.BufferGeometry();
+    burstGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FIREWORK_SPARK_COUNT * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    burstGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FIREWORK_SPARK_COUNT * 3), 3));
+    const burstMaterial = new THREE.PointsMaterial({
+      size: 0.26, map: glowTexture, vertexColors: true, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const burst = new THREE.Points(burstGeometry, burstMaterial);
+    burst.frustumCulled = false;
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+      color: 0xffffff, map: glowTexture, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    flash.visible = false;
+
+    const group = new THREE.Group();
+    group.visible = false;
+    group.add(trail, rocket, burst, flash);
+    scene.add(group);
+    return {
+      group, trail, rocket, burst, flash, trailMaterial, rocketMaterial, burstMaterial,
+      velocities: new Float32Array(FIREWORK_SPARK_COUNT * 3),
+      start: new THREE.Vector3(), target: new THREE.Vector3(), head: new THREE.Vector3(),
+      phase: 'idle', age: 0, duration: 1, life: 2.6, color: new THREE.Color(),
+    };
+  }
+
+  const fireworks = Array.from({ length: 5 }, createFirework);
+
+  function launchFirework() {
+    const firework = fireworks.find((item) => item.phase === 'idle');
+    if (!firework) return;
+    const side = fireworkRand() < 0.5 ? -1 : 1;
+    const compact = container.clientWidth < 600;
+    const inner = compact ? 3.45 : 4.45;
+    const outer = compact ? 4.15 : 5.85;
+    const x = side * (inner + fireworkRand() * (outer - inner));
+    firework.start.set(x, -2.05 + fireworkRand() * 0.3, -1.3 + fireworkRand() * 1.8);
+    firework.target.set(
+      side * (inner + fireworkRand() * (outer - inner)),
+      2.15 + fireworkRand() * 2.15,
+      -1.65 + fireworkRand() * 1.9,
+    );
+    firework.head.copy(firework.start);
+    firework.phase = 'rocket';
+    firework.age = 0;
+    firework.duration = 1.15 + fireworkRand() * 0.45;
+    firework.life = 2.35 + fireworkRand() * 0.5;
+    const hue = (previousFireworkHue + 0.18 + fireworkRand() * 0.64) % 1;
+    previousFireworkHue = hue;
+    firework.color.setHSL(hue, 0.82, 0.64);
+    firework.trailMaterial.color.copy(firework.color);
+    firework.rocketMaterial.color.copy(firework.color);
+    firework.flash.material.color.copy(firework.color);
+    firework.group.visible = true;
+    firework.trail.visible = true;
+    firework.rocket.visible = true;
+    firework.burst.visible = false;
+    firework.flash.visible = false;
+    firework.burstMaterial.opacity = 0;
+    const trailPositions = firework.trail.geometry.attributes.position.array;
+    for (let i = 0; i < FIREWORK_TRAIL_POINTS; i += 1) firework.start.toArray(trailPositions, i * 3);
+    firework.trail.geometry.attributes.position.needsUpdate = true;
+    const colors = firework.burst.geometry.attributes.color.array;
+    const sparkColor = new THREE.Color();
+    for (let i = 0; i < FIREWORK_SPARK_COUNT; i += 1) {
+      sparkColor.setHSL((hue + (fireworkRand() - 0.5) * 0.075 + 1) % 1, 0.74 + fireworkRand() * 0.2, 0.57 + fireworkRand() * 0.25);
+      sparkColor.multiplyScalar(1.45 + fireworkRand() * 0.9);
+      sparkColor.toArray(colors, i * 3);
+    }
+    firework.burst.geometry.attributes.color.needsUpdate = true;
+    fireworkLaunches += 1;
+    fireworkColors.push(`#${firework.color.getHexString()}`);
+    if (fireworkColors.length > 8) fireworkColors.shift();
+  }
+
+  function explodeFirework(firework) {
+    firework.phase = 'burst';
+    firework.age = 0;
+    firework.trail.visible = false;
+    firework.rocket.visible = false;
+    firework.burst.visible = true;
+    firework.flash.visible = true;
+    firework.flash.position.copy(firework.target);
+    firework.flash.scale.set(0.7, 0.7, 1);
+    firework.flash.material.opacity = 1;
+    firework.burstMaterial.opacity = 1;
+    const positions = firework.burst.geometry.attributes.position.array;
+    for (let i = 0; i < FIREWORK_SPARK_COUNT; i += 1) {
+      firework.target.toArray(positions, i * 3);
+      const y = fireworkRand() * 2 - 0.8;
+      const angle = fireworkRand() * TAU;
+      const radial = Math.sqrt(Math.max(0, 1 - y * y));
+      const speed = 0.72 + fireworkRand() * 1.9;
+      firework.velocities[i * 3] = Math.cos(angle) * radial * speed;
+      firework.velocities[i * 3 + 1] = y * speed;
+      firework.velocities[i * 3 + 2] = Math.sin(angle) * radial * speed;
+    }
+    firework.burst.geometry.attributes.position.needsUpdate = true;
+  }
+
+  function updateFireworks(dt) {
+    nextFireworkIn -= dt;
+    if (nextFireworkIn <= 0) {
+      launchFirework();
+      nextFireworkIn = 2.7 + fireworkRand() * 2.6;
+    }
+    fireworks.forEach((firework) => {
+      if (firework.phase === 'idle') return;
+      firework.age += dt;
+      if (firework.phase === 'rocket') {
+        const progress = Math.min(1, firework.age / firework.duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        firework.head.lerpVectors(firework.start, firework.target, eased);
+        firework.head.x += Math.sin(progress * Math.PI) * Math.sign(firework.target.x) * 0.18;
+        firework.rocket.geometry.attributes.position.array.set(firework.head.toArray());
+        firework.rocket.geometry.attributes.position.needsUpdate = true;
+        const trail = firework.trail.geometry.attributes.position;
+        trail.array.copyWithin(0, 3);
+        firework.head.toArray(trail.array, trail.array.length - 3);
+        trail.needsUpdate = true;
+        if (progress >= 1) explodeFirework(firework);
+      } else {
+        const positions = firework.burst.geometry.attributes.position.array;
+        const drag = Math.exp(-0.3 * dt);
+        for (let i = 0; i < FIREWORK_SPARK_COUNT; i += 1) {
+          const index = i * 3;
+          firework.velocities[index] *= drag;
+          firework.velocities[index + 1] = firework.velocities[index + 1] * drag - 0.52 * dt;
+          firework.velocities[index + 2] *= drag;
+          positions[index] += firework.velocities[index] * dt;
+          positions[index + 1] += firework.velocities[index + 1] * dt;
+          positions[index + 2] += firework.velocities[index + 2] * dt;
+        }
+        firework.burst.geometry.attributes.position.needsUpdate = true;
+        const remaining = Math.max(0, 1 - firework.age / firework.life);
+        firework.burstMaterial.opacity = remaining ** 0.9;
+        firework.burstMaterial.size = 0.17 + remaining * 0.1;
+        const flashProgress = Math.min(1, firework.age / 0.36);
+        firework.flash.visible = flashProgress < 1;
+        firework.flash.material.opacity = (1 - flashProgress) * 0.9;
+        firework.flash.scale.setScalar(0.7 + flashProgress * 2.1);
+        if (firework.age >= firework.life) {
+          firework.phase = 'idle';
+          firework.group.visible = false;
+        }
+      }
+    });
+  }
+
   const WISH_TRAIL_POINTS = 36;
 
   function createWishTrail(position) {
@@ -1573,6 +1820,54 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
   let fps = 0;
   let fpsStart = previousTime;
   let ready = false;
+  const treeMorph = { active: false, phase: 'idle', elapsed: 0, progress: 0 };
+  const treeMorphDecorations = [
+    trunk, garlandHalo, garland, star, ornaments, ornamentGlow,
+    ...decorationTwinkles.map((twinkle) => twinkle.points), ...hangingOrnaments,
+  ];
+
+  function morphTree() {
+    if (treeMorph.active) return false;
+    treeMorph.active = true;
+    treeMorph.phase = 'gathering';
+    treeMorph.elapsed = 0;
+    treeMorphDecorations.forEach((item) => { item.visible = false; });
+    onMorphChange?.(true, treeMorph.phase);
+    return true;
+  }
+
+  function updateTreeMorph(dt) {
+    if (!treeMorph.active) return;
+    const transitionDuration = reducedMotion ? 0.12 : 1.35;
+    treeMorph.elapsed += dt;
+    if (treeMorph.phase === 'gathering') {
+      treeMorph.progress = ease(treeMorph.elapsed / transitionDuration);
+      if (treeMorph.elapsed >= transitionDuration) {
+        treeMorph.phase = 'holding';
+        treeMorph.elapsed = 0;
+        treeMorph.progress = 1;
+        onMorphChange?.(true, treeMorph.phase);
+      }
+    } else if (treeMorph.phase === 'holding') {
+      treeMorph.progress = 1;
+      if (treeMorph.elapsed >= 5) {
+        treeMorph.phase = 'returning';
+        treeMorph.elapsed = 0;
+        onMorphChange?.(true, treeMorph.phase);
+      }
+    } else {
+      treeMorph.progress = 1 - ease(treeMorph.elapsed / transitionDuration);
+      if (treeMorph.elapsed >= transitionDuration) {
+        treeMorph.active = false;
+        treeMorph.phase = 'idle';
+        treeMorph.elapsed = 0;
+        treeMorph.progress = 0;
+        treeMorphDecorations.forEach((item) => { item.visible = true; });
+        onMorphChange?.(false, treeMorph.phase);
+      }
+    }
+    particleTreeMaterial.uniforms.uMorph.value = treeMorph.progress;
+  }
 
   function resize() {
     const { width, height } = container.getBoundingClientRect();
@@ -1673,6 +1968,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       fireflyHalo.material.opacity = 0.13 + Math.sin(elapsed * 0.6) * 0.025;
       auroraMaterials.forEach((material) => { material.uniforms.uTime.value = elapsed; });
       meteors.forEach((meteor) => meteor.update(dt, camera, currentStarColor));
+      updateFireworks(dt);
       wishStars.forEach((sprite) => {
         const data = sprite.userData;
         const angle = data.baseAngle + elapsed * data.orbitSpeed;
@@ -1705,6 +2001,11 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
         }
       }
     }
+    updateTreeMorph(dt);
+    particleTreeMaterial.uniforms.uTextYaw.value = Math.atan2(
+      camera.position.x - tree.position.x,
+      camera.position.z - tree.position.z,
+    );
     controls.update();
     // Keep the distant sky behind the subject throughout a full 360° orbit.
     sky.position.copy(camera.position);
@@ -1731,6 +2032,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
 
   return {
     addWish,
+    morphTree,
     rotate,
     zoom,
     setSnow(enabled) { snow.visible = enabled; },
@@ -1788,9 +2090,22 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
         primaryWishTrailSpread: Number(primaryWishTrailSpread.toFixed(4)),
         fireflyCount, treeOrnamentCount: ornamentCount,
         treeParticleCount, treeIsParticle: true,
+        treeTextParticleCount: treeTextPositions.length / 3,
+        treeMorphActive: treeMorph.active, treeMorphPhase: treeMorph.phase,
+        treeMorphProgress: Number(treeMorph.progress.toFixed(3)),
         treePulse: Number(particleTreeMaterial.uniforms.uPulse.value.toFixed(3)),
+        houseCount: 1,
         swingCount: 1, coupleCount: 2, swingAngle: Number(swingPivot.rotation.x.toFixed(4)),
+        swingPosition: swing.position.toArray(),
         meteorCount: meteors.length, activeMeteors: meteors.filter((meteor) => meteor.active).length,
+        fireworkLaunches, fireworkColors: [...fireworkColors],
+        activeFireworkRockets: fireworks.filter((item) => item.phase === 'rocket').length,
+        activeFireworkBursts: fireworks.filter((item) => item.phase === 'burst').length,
+        fireworkStates: fireworks.filter((item) => item.phase !== 'idle').map((item) => ({
+          phase: item.phase, age: Number(item.age.toFixed(3)), color: `#${item.color.getHexString()}`,
+          position: (item.phase === 'rocket' ? item.head : item.target).toArray(),
+          opacity: Number((item.phase === 'rocket' ? item.rocketMaterial : item.burstMaterial).opacity.toFixed(3)),
+        })),
         camera: camera.position.toArray(),
       };
     },

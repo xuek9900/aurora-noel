@@ -154,7 +154,7 @@ $('#edit-greeting-button').addEventListener('click', () => {
   openDialog($('#greeting-dialog'), $('#greeting-input'));
 });
 $('#greeting-input').addEventListener('input', (event) => {
-  $('#greeting-character-count').textContent = `${$('#greeting-input').value.length} / 60`;
+  $('#greeting-character-count').textContent = `${event.target.value.length} / 60`;
   event.target.setCustomValidity('');
 });
 $('#greeting-form').addEventListener('submit', (event) => {
@@ -206,6 +206,9 @@ $('#motion-toggle').addEventListener('click', () => {
 });
 $('#rotate-left').addEventListener('click', () => sceneApi?.rotate(-1));
 $('#rotate-right').addEventListener('click', () => sceneApi?.rotate(1));
+$('#tree-morph-toggle').addEventListener('click', () => {
+  if (sceneApi?.morphTree()) showToast('圣诞树正在把祝福写进星光里。');
+});
 $('#reset-scene').addEventListener('click', () => {
   sceneApi?.reset();
   showToast('已回到最初的雪景。');
@@ -369,6 +372,15 @@ try {
     onError: (message) => {
       $('#scene-loading').classList.remove('loaded');
       $('#scene-loading').textContent = message;
+    },
+    onMorphChange: (active, phase) => {
+      const button = $('#tree-morph-toggle');
+      button.disabled = active;
+      button.setAttribute('aria-pressed', String(active));
+      button.setAttribute('aria-busy', String(active));
+      button.setAttribute('aria-label', active ? '圣诞快乐粒子祝福展示中' : '让圣诞树拼出圣诞快乐');
+      button.title = active ? '星光祝福展示中' : '圣诞快乐 · 粒子祝福';
+      if (!active && phase === 'idle') showToast('星光散去，圣诞树已恢复原样。');
     },
   });
   sceneApi.setTheme(document.body.dataset.theme);
