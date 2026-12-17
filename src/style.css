@@ -374,7 +374,7 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 .wish-item svg { position: absolute; top: 16px; right: 16px; width: 12px; height: 12px; color: var(--warm); }
 .empty-wishes { display: grid; min-height: 180px; place-items: center; align-content: center; gap: 10px; color: var(--muted); text-align: center; }
 .empty-wishes > svg { width: 36px; height: 36px; color: var(--warm); }
-.empty-wishes p { font-size: 14px; }
+.empty-wishes p { margin: 0; font-size: 14px; }
 .clear-button { display: block; min-height: 44px; margin: 24px auto 0; padding: 0 12px; border: 0; color: var(--muted); background: transparent; font-size: 11px; text-decoration: underline; text-underline-offset: 4px; }
 .clear-button:hover { color: var(--text); }
 .toast {
