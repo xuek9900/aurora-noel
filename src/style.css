@@ -199,9 +199,12 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 .icon-button { color: var(--muted); }
 .icon-button:hover, .icon-text-button:hover { color: var(--text); border-color: var(--line); background: color-mix(in oklab, var(--accent) 6%, transparent); }
 .icon-button:active, .icon-text-button:active { transform: scale(0.94); }
-.hero { display: grid; grid-template-columns: minmax(360px, 42%) minmax(0, 58%); min-height: 0; }
+.hero { position: relative; display: block; min-height: 0; }
 .hero-copy {
+  position: absolute;
   z-index: 3;
+  inset: 0 auto 0 0;
+  width: 42%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -266,10 +269,10 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 }
 .text-button:hover { color: var(--text); border-color: var(--warm); }
 .text-button svg { width: 15px; height: 15px; }
-.scene-area { position: relative; min-width: 0; min-height: 0; }
+.scene-area { position: absolute; inset: 0; min-width: 0; min-height: 0; }
 #scene-container {
   position: absolute;
-  inset: -4% -3% -2% -8%;
+  inset: 0;
   background: transparent;
 }
 #scene-container canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
@@ -405,8 +408,7 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .site-shell { grid-template-rows: 88px minmax(0, 1fr); }
   .site-header { grid-template-columns: 1fr auto auto; gap: 20px; }
   .main-nav { gap: 22px; }
-  .hero { grid-template-columns: minmax(330px, 45%) minmax(0, 55%); }
-  .hero-copy { padding-left: 4.5vw; }
+  .hero-copy { width: 45%; padding-left: 4.5vw; }
 }
 
 @media (max-width: 760px) {
@@ -423,13 +425,13 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .header-actions { gap: 0; }
   .icon-text-button { width: 44px; padding: 0; }
   .icon-text-button span { display: none; }
-  .hero { display: flex; flex: 1; flex-direction: column; }
-  .hero-copy { display: block; flex: 0 0 auto; padding: 42px 24px 0; }
+  .hero { display: block; flex: 1; min-height: 0; }
+  .hero-copy { display: block; width: 100%; padding: 42px 24px 0; }
   .season-mark { margin-bottom: 18px; font-size: 14px; letter-spacing: 0.14em; }
   .greeting { max-width: 27em; margin-top: 0; font-size: 20px; line-height: 1.8; }
   .primary-button, .secondary-button { min-height: 48px; padding: 0 18px; gap: 14px; font-size: 14px; }
-  .scene-area { flex: 1 0 460px; height: auto; min-height: 460px; max-height: none; margin-top: -6px; }
-  #scene-container { inset: -3% -10% 0; }
+  .scene-area { inset: 0; min-height: 0; margin-top: 0; }
+  #scene-container { inset: 0; }
   .scene-vignette { display: none; }
   .scene-toolbar { right: 20px; bottom: 18px; left: 20px; }
   .scene-buttons .icon-button { min-width: 44px; min-height: 44px; }
