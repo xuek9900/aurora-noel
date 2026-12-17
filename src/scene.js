@@ -412,7 +412,6 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     house.add(chimney);
     const chimneySnow = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.07, 0.25), materials.snow);
     chimneySnow.position.set(0.32, height + 0.73, -0.12);
-    chimneySnow.castShadow = true;
     house.add(chimneySnow);
 
     const addWindow = (wx, wy, wz, side = false) => {
@@ -1453,7 +1452,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       velocities.push(direction);
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const material = new THREE.PointsMaterial({
       color: currentStarColor, size: 0.13, map: glowTexture, transparent: true,
       opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
