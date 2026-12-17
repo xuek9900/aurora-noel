@@ -1515,7 +1515,7 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
       velocities.push(direction);
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     const material = new THREE.PointsMaterial({
       color: currentStarColor, size: 0.13, map: glowTexture, transparent: true,
       opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
@@ -1578,7 +1578,10 @@ export function createChristmasScene(container, { onReady, onError } = {}) {
     const { width, height } = container.getBoundingClientRect();
     if (!width || !height) return;
     camera.aspect = width / height;
-    camera.fov = camera.aspect < 0.85 ? 46 : 38;
+    camera.fov = camera.aspect < 0.85 ? 52 : 38;
+    // The canvas fills the whole main region; keep the globe right of the copy on desktop.
+    if (width > 760) camera.setViewOffset(width, height, -width * 0.19, 0, width, height);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 600 ? 1.35 : 1.6));
     renderer.setSize(width, height, false);
