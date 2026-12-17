@@ -213,9 +213,9 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   pointer-events: none;
 }
 .hero-copy > * { pointer-events: auto; }
-.season-mark { display: flex; align-items: center; gap: 12px; margin: 0 0 26px; color: var(--warm); font-family: var(--font-body); font-size: 12px; font-weight: 400; line-height: 1.6; letter-spacing: 0.22em; }
+.season-mark { display: flex; align-items: center; gap: 12px; margin: 0 0 26px; color: var(--warm); font-family: var(--font-body); font-size: 20px; font-weight: 400; line-height: 1.6; letter-spacing: 0.22em; }
 .season-mark span { width: 32px; height: 1px; background: var(--warm); }
-.greeting { max-width: 30em; margin: 0; color: var(--muted); font-family: 'Cormorant Garamond', 'STKaiti', 'KaiTi', 'Songti SC', 'STSong', serif; font-size: 22px; font-weight: 400; line-height: 1.9; letter-spacing: 0.06em; }
+.greeting { max-width: 30em; margin: 0; color: var(--muted); font-family: 'Cormorant Garamond', 'STKaiti', 'KaiTi', 'Songti SC', 'STSong', serif; font-size: 24px; font-weight: 700; line-height: 1.9; letter-spacing: 0.06em; }
 .primary-button {
   display: inline-flex;
   min-height: 50px;
@@ -427,8 +427,8 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .icon-text-button span { display: none; }
   .hero { display: block; flex: 1; min-height: 0; }
   .hero-copy { display: block; width: 100%; padding: 42px 24px 0; }
-  .season-mark { margin-bottom: 18px; font-size: 14px; letter-spacing: 0.14em; }
-  .greeting { max-width: 27em; margin-top: 0; font-size: 20px; line-height: 1.8; }
+  .season-mark { margin-bottom: 18px; font-size: 20px; letter-spacing: 0.14em; }
+  .greeting { max-width: 27em; margin-top: 0; font-size: 24px; line-height: 1.8; }
   .primary-button, .secondary-button { min-height: 48px; padding: 0 18px; gap: 14px; font-size: 14px; }
   .scene-area { inset: 0; min-height: 0; margin-top: 0; }
   #scene-container { inset: 0; }
