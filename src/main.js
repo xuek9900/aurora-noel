@@ -1,3 +1,4 @@
+import '@fontsource/long-cang';
 import './style.css';
 import {
   createIcons, ArrowUpRight, Check, Maximize, Minimize, Pause, Play,
@@ -59,7 +60,7 @@ const storedWishes = readStorage(WISH_KEY, []);
 let wishes = Array.isArray(storedWishes) ? storedWishes.filter((wish) => wish && typeof wish.text === 'string').slice(0, 100) : [];
 const defaultGreeting = '愿这个圣诞，有人为你留一盏灯，也有漫天星光回应你的心愿。';
 const storedGreeting = readStorage(GREETING_KEY, defaultGreeting);
-$('#greeting-text').textContent = typeof storedGreeting === 'string' && storedGreeting.trim() ? storedGreeting : defaultGreeting;
+let currentGreeting = typeof storedGreeting === 'string' && storedGreeting.trim() ? storedGreeting : defaultGreeting;
 
 function renderWishes() {
   $('#wish-count').textContent = String(wishes.length);
@@ -149,8 +150,8 @@ $('#clear-wishes').addEventListener('click', () => {
 });
 
 $('#edit-greeting-button').addEventListener('click', () => {
-  $('#greeting-input').value = $('#greeting-text').textContent;
-  $('#greeting-character-count').textContent = `${$('#greeting-input').value.length} / 60`;
+  $('#greeting-input').value = currentGreeting;
+  $('#greeting-character-count').textContent = `${currentGreeting.length} / 60`;
   openDialog($('#greeting-dialog'), $('#greeting-input'));
 });
 $('#greeting-input').addEventListener('input', (event) => {
@@ -165,7 +166,8 @@ $('#greeting-form').addEventListener('submit', (event) => {
     $('#greeting-input').reportValidity();
     return;
   }
-  $('#greeting-text').textContent = greeting;
+  currentGreeting = greeting;
+  sceneApi?.setGreeting(greeting);
   writeStorage(GREETING_KEY, greeting);
   closeDialog('greeting-dialog');
   showToast('你的圣诞祝福已经保存。');
@@ -365,6 +367,7 @@ $('#track-toggle').addEventListener('click', async () => {
 window.__SCENE_READY__ = false;
 try {
   sceneApi = createChristmasScene($('#scene-container'), {
+    greeting: currentGreeting,
     onReady: () => {
       $('#scene-loading').classList.add('loaded');
       window.__SCENE_READY__ = true;
@@ -378,8 +381,8 @@ try {
       button.disabled = active;
       button.setAttribute('aria-pressed', String(active));
       button.setAttribute('aria-busy', String(active));
-      button.setAttribute('aria-label', active ? '圣诞快乐粒子祝福展示中' : '让圣诞树拼出圣诞快乐');
-      button.title = active ? '星光祝福展示中' : '圣诞快乐 · 粒子祝福';
+      button.setAttribute('aria-label', active ? '圣诞快乐与定制粒子祝福展示中' : '让圣诞树拼出圣诞快乐与定制祝福');
+      button.title = active ? '星光祝福展示中' : '圣诞快乐 · 定制粒子祝福';
       if (!active && phase === 'idle') showToast('星光散去，圣诞树已恢复原样。');
     },
   });

@@ -200,22 +200,6 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
 .icon-button:hover, .icon-text-button:hover { color: var(--text); border-color: var(--line); background: color-mix(in oklab, var(--accent) 6%, transparent); }
 .icon-button:active, .icon-text-button:active { transform: scale(0.94); }
 .hero { position: relative; display: block; min-height: 0; }
-.hero-copy {
-  position: absolute;
-  z-index: 3;
-  inset: 0 auto 0 0;
-  width: 42%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 24px 0 40px 6vw;
-  pointer-events: none;
-}
-.hero-copy > * { pointer-events: auto; }
-.season-mark { display: flex; align-items: center; gap: 12px; margin: 0 0 26px; color: var(--warm); font-family: var(--font-body); font-size: 20px; font-weight: 400; line-height: 1.6; letter-spacing: 0.22em; }
-.season-mark span { width: 32px; height: 1px; background: var(--warm); }
-.greeting { max-width: 30em; margin: 0; color: var(--muted); font-family: 'Cormorant Garamond', 'STKaiti', 'KaiTi', 'Songti SC', 'STSong', serif; font-size: 24px; font-weight: 700; line-height: 1.9; letter-spacing: 0.06em; }
 .primary-button {
   display: inline-flex;
   min-height: 50px;
@@ -408,7 +392,6 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .site-shell { grid-template-rows: 88px minmax(0, 1fr); }
   .site-header { grid-template-columns: 1fr auto auto; gap: 20px; }
   .main-nav { gap: 22px; }
-  .hero-copy { width: 45%; padding-left: 4.5vw; }
 }
 
 @media (max-width: 760px) {
@@ -426,9 +409,6 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .icon-text-button { width: 44px; padding: 0; }
   .icon-text-button span { display: none; }
   .hero { display: block; flex: 1; min-height: 0; }
-  .hero-copy { display: block; width: 100%; padding: 42px 24px 0; }
-  .season-mark { margin-bottom: 18px; font-size: 20px; letter-spacing: 0.14em; }
-  .greeting { max-width: 27em; margin-top: 0; font-size: 24px; line-height: 1.8; }
   .primary-button, .secondary-button { min-height: 48px; padding: 0 18px; gap: 14px; font-size: 14px; }
   .scene-area { inset: 0; min-height: 0; margin-top: 0; }
   #scene-container { inset: 0; }
@@ -446,7 +426,6 @@ svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
   .site-header { margin: 0 16px; }
   .brand { gap: 8px; }
   .brand-type { font-size: 15px; }
-  .hero-copy { padding-right: 20px; padding-left: 20px; }
   .text-button { font-size: 12px; }
   .scene-toolbar { right: 14px; left: 14px; }
   .scene-buttons { margin-left: auto; }

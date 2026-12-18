@@ -38,11 +38,6 @@
       </header>
 
       <main class="hero">
-        <section class="hero-copy" aria-labelledby="hero-title">
-          <h1 class="season-mark" id="hero-title"><span></span>把心愿，寄往极光里。</h1>
-          <p class="greeting" id="greeting-text">愿这个圣诞，有人为你留一盏灯，也有漫天星光回应你的心愿。</p>
-        </section>
-
         <section class="scene-area" aria-label="可交互的极光水晶圣诞小镇">
           <div class="scene-vignette" aria-hidden="true"></div>
           <div id="scene-container"></div>
@@ -53,7 +48,7 @@
               <button class="icon-button" id="motion-toggle" type="button" aria-label="开启自动旋转" aria-pressed="true" title="开启自动旋转"><i data-lucide="play" aria-hidden="true"></i></button>
               <button class="icon-button" id="rotate-right" type="button" aria-label="向右旋转" title="向右旋转"><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
               <span class="control-divider"></span>
-              <button class="icon-button" id="tree-morph-toggle" type="button" aria-label="让圣诞树拼出圣诞快乐" aria-pressed="false" title="圣诞快乐 · 粒子祝福"><i data-lucide="sparkles" aria-hidden="true"></i></button>
+              <button class="icon-button" id="tree-morph-toggle" type="button" aria-label="让圣诞树拼出圣诞快乐与定制祝福" aria-pressed="false" title="圣诞快乐 · 定制粒子祝福"><i data-lucide="sparkles" aria-hidden="true"></i></button>
               <button class="icon-button" id="reset-scene" type="button" aria-label="重置视角" title="重置视角"><i data-lucide="scan" aria-hidden="true"></i></button>
               <button class="icon-button" id="settings-toggle" type="button" aria-label="场景设置" title="场景设置"><i data-lucide="settings" aria-hidden="true"></i></button>
             </div>
@@ -135,7 +130,7 @@
       <form id="greeting-form">
         <label for="greeting-input">祝福语</label>
         <textarea id="greeting-input" rows="3" minlength="2" maxlength="60" required></textarea>
-        <div class="field-meta"><span>显示在首页</span><span id="greeting-character-count">0 / 60</span></div>
+        <div class="field-meta"><span>保存在此设备</span><span id="greeting-character-count">0 / 60</span></div>
         <button class="primary-button modal-submit" type="submit">保存祝福 <i data-lucide="check" aria-hidden="true"></i></button>
       </form>
     </dialog>
