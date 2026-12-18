@@ -7,3 +7,9 @@ The three recorded Christmas instrumentals are by **Kevin MacLeod** ([incompetec
 - **Up on a Housetop** — ISRC USUAN1100365 · Piano, tuba, drum kit and saxophones · Bouncy, bright, uplifting · 180 bpm · [Wikimedia Commons source and license](https://commons.wikimedia.org/wiki/File:Up_on_a_Housetop_(ISRC_USUAN1100365).mp3) · [Audio](https://upload.wikimedia.org/wikipedia/commons/3/35/Up_on_a_Housetop_%28ISRC_USUAN1100365%29.mp3)
 
 The recordings are streamed from Wikimedia Commons. No changes have been made to the audio files.
+
+# Particle typography credits
+
+The Christmas text finale adapts the handwritten glyph sampling, square sparkle particles, glow accents, flicker, and dispersal timing from [Galaxy Christmas Tree](https://zwxll.github.io/galaxy-christmas-tree/). The implementation is adapted into this project's Three.js snow-globe scene and retains its custom two-line greeting and tree-morph interaction.
+
+**Long Cang** is bundled locally through `@fontsource/long-cang` and licensed under the SIL Open Font License 1.1.
