@@ -529,7 +529,6 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.31, 0.04), materials.windowFrame);
       mullion.position.copy(frame.position);
       mullion.position.z += side ? 0 : 0.025;
-      mullion.position.x += side ? 0.025 : 0;
       mullion.rotation.y = side ? Math.PI / 2 : 0;
       house.add(mullion);
     };
@@ -586,6 +585,8 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       uTextTime: { value: 0 },
       uTextExit: { value: 0 },
       uTextIntro: { value: 1 },
+      uTextColor: { value: new THREE.Color('#ffc45f') },
+      uTextOpacity: { value: 1.0 },
       uPalette: { value: TREE_PARTICLE_PALETTES.aurora.map((rgb) => new THREE.Color(...rgb)) },
     },
     vertexShader: `
@@ -708,6 +709,8 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     fragmentShader: `
       uniform float uTime;
       uniform float uDensity;
+      uniform vec3 uTextColor;
+      uniform float uTextOpacity;
       varying vec3 vColor;
       varying float vPhase;
       varying float vSpeed;
@@ -721,16 +724,26 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         vec2 p = gl_PointCoord * 2.0 - 1.0;
         float rr = dot(p, p);
         if (vMorph > 0.995) {
-          float square = 1.0 - step(vTextCore, max(abs(p.x), abs(p.y)));
+          float crystalDistance = max(abs(p.x), abs(p.y));
+          float square = 1.0 - step(vTextCore, crystalDistance);
+          float body = square * (0.34 + 0.22 * (1.0 - crystalDistance / max(vTextCore, 0.001)));
+          float edge = square * smoothstep(vTextCore * 0.62, vTextCore * 0.96, crystalDistance);
+          float facet = exp(-abs(p.x + p.y * 0.62 + (vTextSeed - 0.5) * 0.7) * 28.0) * square;
+          float crossFacet = exp(-abs(p.y - p.x * 0.35 - (vTextSeed - 0.5) * 0.5) * 38.0) * square * 0.45;
+          float sweep = pow(max(0.0, sin(uTime * 1.7 + vTextSeed * 47.0)), 18.0);
+          vec2 glintPoint = p - vec2(-0.24, 0.30);
+          float glint = exp(-dot(glintPoint, glintPoint) * 30.0) * sweep * square;
           float halo = 0.0;
           if (vTextSeed > 0.93) {
             halo = pow(max(0.0, 1.0 - sqrt(rr)), 2.4) * 0.65;
           }
-          float shape = square + halo;
-          if (shape < 0.003) discard;
-          float flicker = 0.72 + 0.27 * cos(uTime * 5.0 + vTextSeed * 31.0);
-          vec3 textEmission = vColor * (square + halo * 0.45) * flicker;
-          gl_FragColor = vec4(textEmission * uDensity * vTextAlpha, 1.0);
+          if (square + halo < 0.003) discard;
+          float flicker = 0.80 + 0.18 * cos(uTime * 5.0 + vTextSeed * 31.0);
+          vec3 crystalLight = uTextColor * (8.0 * body + 6.0 * edge + 3.5 * (facet + crossFacet));
+          vec3 textEmission = crystalLight * flicker
+            + vec3(1.0, 0.91, 0.62) * glint * 2.4
+            + uTextColor * halo * 0.7;
+          gl_FragColor = vec4(textEmission * uDensity * vTextAlpha, uTextOpacity);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           return;
@@ -1092,7 +1105,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     fireflyBase[index + 1] = y;
     fireflyBase[index + 2] = Math.sin(angle) * radius;
     fireflyPositions[index] = fireflyBase[index];
-    fireflyPositions[index + 1] = y;
+    fireflyPositions[index + 1] = fireflyBase[index + 1];
     fireflyPositions[index + 2] = fireflyBase[index + 2];
     fireflyColors[index] = fireflyColor.r;
     fireflyColors[index + 1] = fireflyColor.g;
@@ -1102,7 +1115,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   }
   const fireflyGeometry = new THREE.BufferGeometry();
   fireflyGeometry.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3).setUsage(THREE.DynamicDrawUsage));
-  fireflyGeometry.setAttribute('color', new THREE.BufferAttribute(fireflyColors, 3).setUsage(THREE.DynamicDrawUsage));
+  fireflyGeometry.setAttribute('color', new THREE.BufferAttribute(fireflyColors, 3));
   const fireflyMaterial = new THREE.PointsMaterial({
     size: 0.23, map: glowTexture, vertexColors: true, transparent: true, opacity: 0.9,
     depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
@@ -1521,7 +1534,6 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         uniform float uOffset;
         varying vec2 vUv;
         void main() {
-          vUv = uv;
           vec3 p = position;
           p.y += sin(p.x * 0.48 + uTime * 0.12 + uOffset) * 0.72;
           p.y += sin(p.x * 0.17 - uTime * 0.08 + uOffset) * 0.42;
@@ -2053,9 +2065,8 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     if (!width || !height) return;
     camera.aspect = width / height;
     camera.fov = camera.aspect < 0.85 ? 52 : 38;
-    // The canvas fills the whole main region; keep the globe right of the copy on desktop.
-    if (width > 760) camera.setViewOffset(width, height, -width * 0.19, 0, width, height);
-    else camera.clearViewOffset();
+    // Fill the complete main region and center the globe at every viewport width.
+    camera.clearViewOffset();
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 600 ? 1.35 : 1.6));
     renderer.setSize(width, height, false);
@@ -2314,7 +2325,9 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         treeTextOnlyParticleCount: Math.max(0, treeTextParticleTarget - treeParticleCount),
         treeTextHiddenBaseParticleCount: Math.max(0, treeParticleCount - treeTextParticleTarget),
         treeTextDensity: 1,
-        treeTextBrightness: 1, treeTextColor: '#fdf2d6',
+        treeTextBrightness: 1, treeTextColor: '#ffc45f',
+        treeTextOpacity: particleTreeMaterial.uniforms.uTextOpacity.value,
+        treeTextCrystalFacets: true,
         treeTextEdgeRatio: 0, treeTextSampleStep, treeTextSampleCount,
         treeTextWeight: Number(treeTextWeights[0].toFixed(4)), treeTextAlphaThreshold: 120,
         treeTextMinPointSize: 0.9, treeTextMaxPointSize: 1.7, treeTextGlowRatio: 0.07,
