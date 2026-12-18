@@ -96,26 +96,76 @@ function makeStarTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-function makeChristmasTextPositions(count) {
+// Adapted from Galaxy Christmas Tree's handwritten fireworks finale:
+// https://zwxll.github.io/galaxy-christmas-tree/
+const CHRISTMAS_TEXT_FONT = '"Long Cang", "STKaiti", "Kaiti SC", "KaiTi", "Songti SC", "Noto Serif SC", Georgia, serif';
+
+function loadChristmasTextFont(text) {
+  if (!document.fonts?.load) return Promise.resolve(false);
+  const characters = Array.from(new Set(Array.from(`圣诞快乐${text}`).filter((character) => !/\s/.test(character))));
+  return Promise.all(characters.map((character) => document.fonts.load('400 24px "Long Cang"', character)))
+    .then((results) => results.some((faces) => faces.some((face) => face.status === 'loaded')))
+    .catch(() => false);
+}
+
+function makeChristmasTextPositions(count, greeting) {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 256;
+  canvas.width = 1600;
+  canvas.height = 900;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const titleFontSize = 200;
+  const greetingFontSize = titleFontSize * 2 / 3;
+  const message = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '愿你心愿成真。')
+    .replace(/\s+/g, ' ');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 200px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-  ctx.fillText('圣诞快乐', canvas.width / 2, canvas.height / 2 + 4);
+  ctx.lineJoin = 'round';
+  const drawGlyphText = (text, x, y, maxWidth) => {
+    ctx.fillText(text, x, y, maxWidth);
+    ctx.strokeText(text, x, y, maxWidth);
+  };
+  ctx.font = `400 ${titleFontSize}px ${CHRISTMAS_TEXT_FONT}`;
+  ctx.lineWidth = Math.max(0.65, titleFontSize * 0.009);
+  drawGlyphText('圣诞快乐', canvas.width / 2, 140, 1320);
+
+  ctx.font = `400 ${greetingFontSize}px ${CHRISTMAS_TEXT_FONT}`;
+  ctx.lineWidth = Math.max(0.65, greetingFontSize * 0.009);
+  const characters = Array.from(message);
+  let splitIndex = Math.ceil(characters.length / 2);
+  let bestScore = Infinity;
+  for (let index = 1; index < characters.length; index += 1) {
+    const left = characters.slice(0, index).join('');
+    const right = characters.slice(index).join('');
+    let score = Math.abs(ctx.measureText(left).width - ctx.measureText(right).width);
+    if (/^[，。！？；、]/.test(right)) score += 500;
+    if (/[，。！？；]$/.test(left)) score *= 0.8;
+    if (score < bestScore) {
+      bestScore = score;
+      splitIndex = index;
+    }
+  }
+  const greetingLines = [
+    characters.slice(0, splitIndex).join(''),
+    characters.slice(splitIndex).join(''),
+  ];
+  greetingLines.forEach((text, index) => {
+    drawGlyphText(text, canvas.width / 2, 340 + index * greetingFontSize * 1.3, 1320);
+  });
+
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   const samples = [];
   let minX = canvas.width;
   let maxX = 0;
   let minY = canvas.height;
   let maxY = 0;
-  for (let y = 0; y < canvas.height; y += 3) {
-    for (let x = 0; x < canvas.width; x += 3) {
-      if (pixels[(y * canvas.width + x) * 4 + 3] < 90) continue;
+  const sampleStep = Math.max(1, Math.floor(Math.sqrt(canvas.width * canvas.height / 36000)));
+  const alphaAt = (x, y) => pixels[(y * canvas.width + x) * 4 + 3];
+  for (let y = 0; y < canvas.height; y += sampleStep) {
+    for (let x = 0; x < canvas.width; x += sampleStep) {
+      if (alphaAt(x, y) <= 120) continue;
       samples.push([x, y]);
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
@@ -124,15 +174,23 @@ function makeChristmasTextPositions(count) {
     }
   }
   const positions = new Float32Array(count * 3);
+  // Preserve the reference's total glow when the requested particle count exceeds its glyph samples.
+  positions.textWeight = Math.min(1, samples.length / count);
+  positions.textSampleCount = samples.length;
+  positions.textSampleStep = sampleStep;
   const textRand = seededRandom(25122026);
-  const textWidth = 5.25;
+  for (let i = samples.length - 1; i > 0; i -= 1) {
+    const target = Math.floor(textRand() * (i + 1));
+    [samples[i], samples[target]] = [samples[target], samples[i]];
+  }
   const sourceWidth = Math.max(1, maxX - minX);
   const sourceHeight = Math.max(1, maxY - minY);
+  const textWidth = Math.min(5.25, 2 * sourceWidth / sourceHeight);
   const textHeight = textWidth * sourceHeight / sourceWidth;
   for (let i = 0; i < count; i += 1) {
-    const sample = samples[Math.floor(textRand() * samples.length)] || [canvas.width / 2, canvas.height / 2];
-    positions[i * 3] = ((sample[0] - minX) / sourceWidth - 0.5) * textWidth + (textRand() - 0.5) * 0.009;
-    positions[i * 3 + 1] = 4.02 + (0.5 - (sample[1] - minY) / sourceHeight) * textHeight + (textRand() - 0.5) * 0.009;
+    const sample = samples[i % samples.length] || [canvas.width / 2, canvas.height / 2];
+    positions[i * 3] = ((sample[0] - minX) / sourceWidth - 0.5) * textWidth;
+    positions[i * 3 + 1] = 3.75 + (0.5 - (sample[1] - minY) / sourceHeight) * textHeight;
     positions[i * 3 + 2] = 0.28 + (textRand() - 0.5) * 0.075;
   }
   return positions;
@@ -309,7 +367,7 @@ function createMeteor(initialCooldown) {
   };
 }
 
-export function createChristmasScene(container, { onReady, onError, onMorphChange } = {}) {
+export function createChristmasScene(container, { onReady, onError, onMorphChange, greeting = '' } = {}) {
   const rand = seededRandom();
   const glowTexture = makeGlowTexture();
   const starTexture = makeStarTexture();
@@ -331,7 +389,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   container.appendChild(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
-  camera.position.set(0, 1.6, 16.4);
+  camera.position.set(0, 1.6, 18.6);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.05, 0);
   controls.enableDamping = true;
@@ -518,34 +576,49 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     uniforms: {
       uTime: { value: 0 },
       uPointScale: { value: particlePointScale() },
+      uPixelRatio: { value: renderer.getPixelRatio() },
       uMotion: { value: 1 },
       uOpacity: { value: 0.96 },
       uPulse: { value: 1 },
       uDensity: { value: 0.82 },
       uMorph: { value: 0 },
       uTextYaw: { value: 0 },
+      uTextTime: { value: 0 },
+      uTextExit: { value: 0 },
+      uTextIntro: { value: 1 },
       uPalette: { value: TREE_PARTICLE_PALETTES.aurora.map((rgb) => new THREE.Color(...rgb)) },
     },
     vertexShader: `
       uniform float uTime;
       uniform float uPointScale;
+      uniform float uPixelRatio;
       uniform float uMotion;
       uniform float uOpacity;
       uniform float uPulse;
       uniform float uMorph;
       uniform float uTextYaw;
+      uniform float uTextTime;
+      uniform float uTextExit;
+      uniform float uTextIntro;
       uniform vec3 uPalette[5];
       attribute vec3 aColorSpec;
       attribute vec3 aTextPosition;
+      attribute float aTextWeight;
       attribute float aSize;
       attribute float aPhase;
       attribute float aKind;
       attribute float aSpeed;
+      attribute float aTextOnly;
+      attribute float aTextVisible;
       varying vec3 vColor;
       varying float vPhase;
       varying float vSpeed;
       varying float vKind;
       varying float vBoost;
+      varying float vTextAlpha;
+      varying float vMorph;
+      varying float vTextSeed;
+      varying float vTextCore;
       vec2 rotate2d(vec2 value, float angle) {
         float c = cos(angle);
         float s = sin(angle);
@@ -565,14 +638,21 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       }
       void main() {
         vec3 p = position;
-        p.xz = rotate2d(p.xz, uTime * 0.065 * uMotion * (1.0 - uMorph));
+        p.xz = rotate2d(p.xz, uTime * 0.13 * uMotion * (1.0 - uMorph));
         float taper = clamp((3.84 - p.y) / 0.98, 0.0, 1.0);
-        p.xz += 0.005 * taper * uMotion * (1.0 - uMorph) * vec2(
-          sin(uTime * 1.2 + aPhase), cos(uTime * 1.1 + aPhase)
+        p.xz += 0.01 * taper * uMotion * (1.0 - uMorph) * vec2(
+          sin(uTime * 2.4 + aPhase), cos(uTime * 2.2 + aPhase)
         );
+        float textSeed = fract(aPhase * 0.159154943 + 0.17);
+        float seedAngle = textSeed * 6.283185307;
         vec3 textPosition = aTextPosition;
+        textPosition.y = 3.75 + (textPosition.y - 3.75) * (1.0 - 0.16 * uTextIntro);
+        textPosition.x += cos(seedAngle) * 0.28 * uTextExit;
+        textPosition.y += (0.12 + sin(seedAngle) * 0.24) * uTextExit;
         textPosition.xz = rotate2d(textPosition.xz, uTextYaw);
         float morph = uMorph * uMorph * (3.0 - 2.0 * uMorph);
+        float introAlpha = 0.48 + 0.52 * clamp(uTextTime / 0.22, 0.0, 1.0);
+        vTextAlpha = mix(1.0 - aTextOnly, aTextVisible * aTextWeight * introAlpha * (1.0 - uTextExit), morph);
         float flightArc = sin(morph * 3.1415926);
         p = mix(p, textPosition, morph);
         p.y += flightArc * (0.72 + 0.32 * sin(aPhase));
@@ -580,8 +660,8 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         vBoost = 0.0;
         if (aKind < 2.5) {
           float h = clamp((p.y - 0.48) / 3.36, 0.0, 1.0);
-          float c1 = fract(uTime * 0.155);
-          float c2 = fract(uTime * 0.155 + 0.5);
+          float c1 = fract(uTime * 0.31);
+          float c2 = fract(uTime * 0.31 + 0.5);
           float d1 = h - c1;
           float d2 = h - c2;
           if (d1 > 0.5) d1 -= 1.0; else if (d1 < -0.5) d1 += 1.0;
@@ -597,7 +677,13 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         if (aKind < 1.5) size *= 1.12;
         if (vBoost > 0.01) size *= 1.0 + min(0.55, vBoost * 0.30);
         float maxSize = aKind > 9.5 ? 18.0 : 12.0;
-        gl_PointSize = clamp(size * mix(1.0, 1.42, morph), 1.25, maxSize + morph * 2.0);
+        float treePointSize = clamp(size, 1.25, maxSize);
+        float textCoreSize = 0.9 + textSeed * 0.8;
+        float textGlowSize = 7.6 + uTextIntro * 4.0;
+        float textPointCssSize = textSeed > 0.93 ? max(textCoreSize, textGlowSize) : textCoreSize;
+        float textPointSize = textPointCssSize * uPixelRatio;
+        vTextCore = textCoreSize / textPointCssSize;
+        gl_PointSize = mix(treePointSize, textPointSize, morph);
         vec3 color = roleColor(aColorSpec.x, aColorSpec.z, p.y) * aColorSpec.y * uOpacity;
         vec4 axisClip = projectionMatrix * vec4(modelViewMatrix[3].xyz + modelViewMatrix[1].xyz * p.y, 1.0);
         float facing = clamp((axisClip.w - clip.w) / max(length(p.xz), 0.05), -1.0, 1.0);
@@ -608,13 +694,15 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
           facingLight = 0.78 + 0.22 * smoothstep(-0.65, 0.65, facing);
         }
         color *= mix(facingLight, 1.0, morph);
-        color = mix(color, vec3(3.4, 2.6, 1.2) * (0.75 + 0.25 * aColorSpec.y), morph * 0.86);
+        color = mix(color, vec3(2.2, 2.0, 1.55), morph);
         float depth = clamp((clip.w - 8.0) / 28.0, 0.0, 1.0);
-        color *= mix(1.12, 0.72, depth);
+        color *= mix(mix(1.12, 0.72, depth), 1.0, morph);
         vColor = color;
         vPhase = aPhase;
         vSpeed = aSpeed;
-        vKind = aKind;
+        vKind = mix(aKind, 3.0, morph);
+        vMorph = morph;
+        vTextSeed = textSeed;
       }
     `,
     fragmentShader: `
@@ -625,9 +713,28 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       varying float vSpeed;
       varying float vKind;
       varying float vBoost;
+      varying float vTextAlpha;
+      varying float vMorph;
+      varying float vTextSeed;
+      varying float vTextCore;
       void main() {
         vec2 p = gl_PointCoord * 2.0 - 1.0;
         float rr = dot(p, p);
+        if (vMorph > 0.995) {
+          float square = 1.0 - step(vTextCore, max(abs(p.x), abs(p.y)));
+          float halo = 0.0;
+          if (vTextSeed > 0.93) {
+            halo = pow(max(0.0, 1.0 - sqrt(rr)), 2.4) * 0.65;
+          }
+          float shape = square + halo;
+          if (shape < 0.003) discard;
+          float flicker = 0.72 + 0.27 * cos(uTime * 5.0 + vTextSeed * 31.0);
+          vec3 textEmission = vColor * (square + halo * 0.45) * flicker;
+          gl_FragColor = vec4(textEmission * uDensity * vTextAlpha, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
+        }
         if (rr > 1.0) discard;
         float glow = 0.0;
         float gain = 0.46;
@@ -658,7 +765,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
           emission += vec3(1.0, 0.94, 0.95) * 0.50 * exp(-rr * 40.0);
         }
         if (vBoost > 0.01) emission += vColor * 0.72 * glow * vBoost;
-        gl_FragColor = vec4(emission * pulse * gain * uDensity, 1.0);
+        gl_FragColor = vec4(emission * pulse * gain * uDensity * vTextAlpha, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -812,20 +919,66 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     addParticle(r * Math.cos(angle), y, r * Math.sin(angle), role, 1.35, 0.25, particleRange(0.33, 0.6), 10, particleRange(0.2, 1.3));
   }
   const treeParticleCount = particleKinds.length;
-  const treeTextPositions = makeChristmasTextPositions(treeParticleCount);
+  const treeTextParticleTarget = 30000;
+  const treeTextPositionCount = Math.max(treeParticleCount, treeTextParticleTarget);
+  const particleTextOnly = new Float32Array(treeTextPositionCount);
+  const particleTextVisible = new Float32Array(treeTextPositionCount);
+  particleTextVisible.fill(1, 0, treeTextParticleTarget);
+  for (let i = treeParticleCount; i < treeTextParticleTarget; i += 1) {
+    const source = Math.floor(treeParticleRand() * treeParticleCount);
+    for (let axis = 0; axis < 3; axis += 1) {
+      particlePositions.push(particlePositions[source * 3 + axis]);
+      particleSpecs.push(particleSpecs[source * 3 + axis]);
+    }
+    particleSizes.push(particleSizes[source]);
+    particlePhases.push(particlePhases[source]);
+    particleKinds.push(particleKinds[source]);
+    particleSpeeds.push(particleSpeeds[source]);
+    particleTextOnly[i] = 1;
+  }
+  let currentGreeting = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '愿你心愿成真。').slice(0, 60);
+  const treeTextPositions = makeChristmasTextPositions(treeTextPositionCount, currentGreeting);
+  const treeTextWeights = new Float32Array(treeTextPositionCount).fill(treeTextPositions.textWeight);
+  let treeTextSampleCount = treeTextPositions.textSampleCount;
+  let treeTextSampleStep = treeTextPositions.textSampleStep;
   const particleTreeGeometry = new THREE.BufferGeometry();
   particleTreeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(particlePositions, 3));
   particleTreeGeometry.setAttribute('aTextPosition', new THREE.BufferAttribute(treeTextPositions, 3));
+  particleTreeGeometry.setAttribute('aTextWeight', new THREE.BufferAttribute(treeTextWeights, 1));
   particleTreeGeometry.setAttribute('aColorSpec', new THREE.Float32BufferAttribute(particleSpecs, 3));
   particleTreeGeometry.setAttribute('aSize', new THREE.Float32BufferAttribute(particleSizes, 1));
   particleTreeGeometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(particlePhases, 1));
   particleTreeGeometry.setAttribute('aKind', new THREE.Float32BufferAttribute(particleKinds, 1));
   particleTreeGeometry.setAttribute('aSpeed', new THREE.Float32BufferAttribute(particleSpeeds, 1));
+  particleTreeGeometry.setAttribute('aTextOnly', new THREE.BufferAttribute(particleTextOnly, 1));
+  particleTreeGeometry.setAttribute('aTextVisible', new THREE.BufferAttribute(particleTextVisible, 1));
   particleTreeGeometry.computeBoundingSphere();
   const particleTree = new THREE.Points(particleTreeGeometry, particleTreeMaterial);
   particleTree.frustumCulled = false;
   particleTree.renderOrder = 1;
   tree.add(particleTree);
+  let christmasTextFontLoaded = false;
+  let christmasTextFontRevision = 0;
+  function refreshChristmasTextPositions() {
+    const positions = makeChristmasTextPositions(treeTextPositionCount, currentGreeting);
+    const attribute = particleTreeGeometry.attributes.aTextPosition;
+    attribute.array.set(positions);
+    attribute.needsUpdate = true;
+    const weightAttribute = particleTreeGeometry.attributes.aTextWeight;
+    weightAttribute.array.fill(positions.textWeight);
+    weightAttribute.needsUpdate = true;
+    treeTextSampleCount = positions.textSampleCount;
+    treeTextSampleStep = positions.textSampleStep;
+  }
+  function prepareChristmasTextFont() {
+    const revision = ++christmasTextFontRevision;
+    loadChristmasTextFont(currentGreeting).then((loaded) => {
+      if (revision !== christmasTextFontRevision) return;
+      christmasTextFontLoaded = loaded;
+      if (loaded) refreshChristmasTextPositions();
+    });
+  }
+  prepareChristmasTextFont();
   let treePulseStart = -100;
 
   const garlandPositions = [];
@@ -1069,20 +1222,6 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     gift.position.set(Math.cos(angle) * (0.65 + rand() * 0.65), 0, Math.sin(angle) * (0.65 + rand() * 0.65));
     gift.rotation.y = rand() * TAU;
     tree.add(gift);
-  }
-
-  // Small lanterns trace a path between the houses.
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (i / 6) * TAU;
-    const lantern = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.68, 8), materials.gold);
-    pole.position.y = 0.34;
-    lantern.add(pole);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), materials.window);
-    lamp.position.y = 0.7;
-    lantern.add(lamp);
-    lantern.position.set(Math.cos(angle) * 2.45, groundY - 0.08, Math.sin(angle) * 2.05);
-    village.add(lantern);
   }
 
   // The double swing shares the open snow on the right of the tree.
@@ -1428,40 +1567,58 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   }));
   sky.add(starField);
 
-  const snowCount = 640;
+  // One continuous 3D snowfall crosses the glass and covers the whole scene.
+  const snowCount = 489;
+  const SNOW_FIELD_WIDTH = 16;
+  const SNOW_FIELD_DEPTH = 14;
+  const SNOW_TOP = 7.4;
+  const SNOW_BOTTOM = -4.24;
   const snowPositions = new Float32Array(snowCount * 3);
+  const snowSizes = new Float32Array(snowCount);
   const snowSpeeds = new Float32Array(snowCount);
-  const snowAngles = new Float32Array(snowCount);
-  const snowRadialFactors = new Float32Array(snowCount);
   const snowPhases = new Float32Array(snowCount);
   const snowSways = new Float32Array(snowCount);
   const snowFrequencies = new Float32Array(snowCount);
   const snowDrifts = new Float32Array(snowCount);
+  const snowFloorAt = (x, z) => {
+    const radius = Math.hypot(x, z);
+    if (radius < 3.42) {
+      return -2.155 + Math.sqrt(Math.max(0, 1 - (radius / 3.5) ** 2)) * 1.015;
+    }
+    return SNOW_BOTTOM;
+  };
   const resetFlake = (i, initial = false) => {
-    const y = initial ? -2.35 + rand() * 6.9 : 4.25 + rand() * 0.3;
-    const maxRadius = Math.sqrt(Math.max(0.1, (globeRadius - 0.14) ** 2 - (y - globeCenter) ** 2));
-    const angle = rand() * TAU;
-    const radialFactor = Math.sqrt(rand()) * 0.96;
-    const radius = maxRadius * radialFactor;
-    snowAngles[i] = angle;
-    snowRadialFactors[i] = radialFactor;
-    snowPositions[i * 3] = Math.cos(angle) * radius;
-    snowPositions[i * 3 + 1] = y;
-    snowPositions[i * 3 + 2] = Math.sin(angle) * radius;
-    snowSpeeds[i] = 0.18 + rand() * 0.32;
+    snowPositions[i * 3] = (rand() - 0.5) * SNOW_FIELD_WIDTH;
+    snowPositions[i * 3 + 1] = initial
+      ? SNOW_BOTTOM + rand() * (SNOW_TOP - SNOW_BOTTOM)
+      : SNOW_TOP + rand() * 1.2;
+    snowPositions[i * 3 + 2] = (rand() - 0.5) * SNOW_FIELD_DEPTH;
+    snowSpeeds[i] = (0.22 + rand() * 0.38) * (4 / 3);
     snowPhases[i] = rand() * TAU;
     snowSways[i] = 0.08 + rand() * 0.18;
     snowFrequencies[i] = 0.45 + rand() * 0.7;
     snowDrifts[i] = 0.65 + rand() * 0.7;
   };
-  for (let i = 0; i < snowCount; i += 1) resetFlake(i, true);
+  for (let i = 0; i < snowCount; i += 1) {
+    // A power distribution yields many small flakes and only a few large ones.
+    snowSizes[i] = 0.38 + Math.pow(rand(), 2.4) * 1.45;
+    resetFlake(i, true);
+  }
   const snowGeometry = new THREE.BufferGeometry();
   snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+  snowGeometry.setAttribute('aSize', new THREE.Float32BufferAttribute(snowSizes, 1));
   const snowTexture = makeSnowTexture();
-  const snow = new THREE.Points(snowGeometry, new THREE.PointsMaterial({
-    color: 0xf4f8f2, size: 0.23, map: snowTexture, transparent: true, opacity: 0.86,
+  const snowMaterial = new THREE.PointsMaterial({
+    color: 0xf4f8f2, size: 0.46, map: snowTexture, transparent: true, opacity: 0.86,
     alphaTest: 0.02, depthWrite: false, sizeAttenuation: true, toneMapped: false,
-  }));
+  });
+  snowMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float aSize;\n${shader.vertexShader}`
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;');
+  };
+  snowMaterial.customProgramCacheKey = () => 'aurora-snow-random-size-v1';
+  const snow = new THREE.Points(snowGeometry, snowMaterial);
+  snow.frustumCulled = false;
   snow.renderOrder = 3;
   world.add(snow);
 
@@ -1477,7 +1634,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   // Reusable rockets and sparks keep the celebration outside the glass globe.
   const fireworkRand = seededRandom(17122026);
   const FIREWORK_SPARK_COUNT = 144;
-  const FIREWORK_TRAIL_POINTS = 20;
+  const FIREWORK_TRAIL_POINTS = 28;
   const fireworkColors = [];
   let fireworkLaunches = 0;
   let nextFireworkIn = 0.65;
@@ -1496,16 +1653,23 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage));
     trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
     const trailMaterial = new THREE.LineBasicMaterial({
-      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.78,
+      color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.9,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     });
     const trail = new THREE.Line(trailGeometry, trailMaterial);
     trail.frustumCulled = false;
+    const trailGlowMaterial = new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.36, map: glowTexture, vertexColors: true,
+      transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending,
+      depthWrite: false, toneMapped: false,
+    });
+    const trailGlow = new THREE.Points(trailGeometry, trailGlowMaterial);
+    trailGlow.frustumCulled = false;
 
     const rocketGeometry = new THREE.BufferGeometry();
     rocketGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage));
     const rocketMaterial = new THREE.PointsMaterial({
-      color: 0xffffff, size: 0.28, map: glowTexture, transparent: true, opacity: 1,
+      color: 0xffffff, size: 1.04, map: glowTexture, transparent: true, opacity: 1,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     });
     const rocket = new THREE.Points(rocketGeometry, rocketMaterial);
@@ -1515,7 +1679,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     burstGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FIREWORK_SPARK_COUNT * 3), 3).setUsage(THREE.DynamicDrawUsage));
     burstGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FIREWORK_SPARK_COUNT * 3), 3));
     const burstMaterial = new THREE.PointsMaterial({
-      size: 0.26, map: glowTexture, vertexColors: true, transparent: true, opacity: 0,
+      size: 0.52, map: glowTexture, vertexColors: true, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     });
     const burst = new THREE.Points(burstGeometry, burstMaterial);
@@ -1528,13 +1692,13 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
 
     const group = new THREE.Group();
     group.visible = false;
-    group.add(trail, rocket, burst, flash);
+    group.add(trail, trailGlow, rocket, burst, flash);
     scene.add(group);
     return {
-      group, trail, rocket, burst, flash, trailMaterial, rocketMaterial, burstMaterial,
+      group, trail, trailGlow, trailGlowMaterial, rocket, burst, flash, trailMaterial, rocketMaterial, burstMaterial,
       velocities: new Float32Array(FIREWORK_SPARK_COUNT * 3),
       start: new THREE.Vector3(), target: new THREE.Vector3(), head: new THREE.Vector3(),
-      phase: 'idle', age: 0, duration: 1, life: 2.6, color: new THREE.Color(),
+      phase: 'idle', age: 0, duration: 1, life: 2.6, spread: 1, color: new THREE.Color(),
     };
   }
 
@@ -1543,16 +1707,20 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   function launchFirework() {
     const firework = fireworks.find((item) => item.phase === 'idle');
     if (!firework) return;
-    const side = fireworkRand() < 0.5 ? -1 : 1;
     const compact = container.clientWidth < 600;
-    const inner = compact ? 3.45 : 4.45;
-    const outer = compact ? 4.15 : 5.85;
-    const x = side * (inner + fireworkRand() * (outer - inner));
-    firework.start.set(x, -2.05 + fireworkRand() * 0.3, -1.3 + fireworkRand() * 1.8);
+    const startAngle = fireworkRand() * TAU;
+    const startRadius = (compact ? 3.8 : 4.7) + fireworkRand() * (compact ? 1.3 : 1.8);
+    const targetAngle = startAngle + (fireworkRand() - 0.5) * 0.9;
+    const targetRadius = (compact ? 3.65 : 4.45) + fireworkRand() * (compact ? 1.45 : 2.0);
+    firework.start.set(
+      Math.cos(startAngle) * startRadius,
+      -2.15 + fireworkRand() * 0.45,
+      Math.sin(startAngle) * startRadius,
+    );
     firework.target.set(
-      side * (inner + fireworkRand() * (outer - inner)),
-      2.15 + fireworkRand() * 2.15,
-      -1.65 + fireworkRand() * 1.9,
+      Math.cos(targetAngle) * targetRadius,
+      2.0 + fireworkRand() * 2.45,
+      Math.sin(targetAngle) * targetRadius,
     );
     firework.head.copy(firework.start);
     firework.phase = 'rocket';
@@ -1563,10 +1731,12 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     previousFireworkHue = hue;
     firework.color.setHSL(hue, 0.82, 0.64);
     firework.trailMaterial.color.copy(firework.color);
+    firework.trailGlowMaterial.color.copy(firework.color);
     firework.rocketMaterial.color.copy(firework.color);
     firework.flash.material.color.copy(firework.color);
     firework.group.visible = true;
     firework.trail.visible = true;
+    firework.trailGlow.visible = true;
     firework.rocket.visible = true;
     firework.burst.visible = false;
     firework.flash.visible = false;
@@ -1590,7 +1760,9 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   function explodeFirework(firework) {
     firework.phase = 'burst';
     firework.age = 0;
+    firework.spread = 0.65 + fireworkRand() * 1.2;
     firework.trail.visible = false;
+    firework.trailGlow.visible = false;
     firework.rocket.visible = false;
     firework.burst.visible = true;
     firework.flash.visible = true;
@@ -1604,7 +1776,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       const y = fireworkRand() * 2 - 0.8;
       const angle = fireworkRand() * TAU;
       const radial = Math.sqrt(Math.max(0, 1 - y * y));
-      const speed = 0.72 + fireworkRand() * 1.9;
+      const speed = (0.72 + fireworkRand() * 1.9) * firework.spread;
       firework.velocities[i * 3] = Math.cos(angle) * radial * speed;
       firework.velocities[i * 3 + 1] = y * speed;
       firework.velocities[i * 3 + 2] = Math.sin(angle) * radial * speed;
@@ -1616,7 +1788,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     nextFireworkIn -= dt;
     if (nextFireworkIn <= 0) {
       launchFirework();
-      nextFireworkIn = 2.7 + fireworkRand() * 2.6;
+      nextFireworkIn = (2.7 + fireworkRand() * 2.6) * 0.5625;
     }
     fireworks.forEach((firework) => {
       if (firework.phase === 'idle') return;
@@ -1648,7 +1820,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         firework.burst.geometry.attributes.position.needsUpdate = true;
         const remaining = Math.max(0, 1 - firework.age / firework.life);
         firework.burstMaterial.opacity = remaining ** 0.9;
-        firework.burstMaterial.size = 0.17 + remaining * 0.1;
+        firework.burstMaterial.size = 0.34 + remaining * 0.2;
         const flashProgress = Math.min(1, firework.age / 0.36);
         firework.flash.visible = flashProgress < 1;
         firework.flash.material.opacity = (1 - flashProgress) * 0.9;
@@ -1866,7 +2038,14 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         onMorphChange?.(false, treeMorph.phase);
       }
     }
+    const textTime = treeMorph.phase === 'gathering' ? 0
+      : treeMorph.phase === 'holding' ? treeMorph.elapsed : 5 + treeMorph.elapsed;
+    const textExit = treeMorph.phase === 'returning'
+      ? THREE.MathUtils.clamp(treeMorph.elapsed / (reducedMotion ? 0.12 : 1.05), 0, 1) : 0;
     particleTreeMaterial.uniforms.uMorph.value = treeMorph.progress;
+    particleTreeMaterial.uniforms.uTextTime.value = textTime;
+    particleTreeMaterial.uniforms.uTextExit.value = textExit;
+    particleTreeMaterial.uniforms.uTextIntro.value = reducedMotion ? 0 : Math.exp(-textTime * 5);
   }
 
   function resize() {
@@ -1881,6 +2060,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 600 ? 1.35 : 1.6));
     renderer.setSize(width, height, false);
     particleTreeMaterial.uniforms.uPointScale.value = particlePointScale();
+    particleTreeMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
   }
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
@@ -1902,26 +2082,23 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         const frequency = snowFrequencies[i];
         const sway = snowSways[i];
         const y = snowPositions[index + 1] - snowSpeeds[i] * dt;
-        const crossSection = Math.sqrt(Math.max(0.1, (globeRadius - 0.14) ** 2 - (y - globeCenter) ** 2));
-        const spreadRadius = crossSection * snowRadialFactors[i];
-        let x = Math.cos(snowAngles[i]) * spreadRadius
-          + Math.sin(elapsed * frequency + phase) * sway
+        let x = snowPositions[index] + (
+          Math.sin(elapsed * frequency + phase) * sway
           + Math.sin(elapsed * frequency * 1.73 + phase * 1.37) * sway * 0.28
-          + wind * snowDrifts[i];
-        let z = Math.sin(snowAngles[i]) * spreadRadius
-          + Math.cos(elapsed * frequency * 0.82 + phase) * sway * 0.55
-          + Math.sin(elapsed * 0.31 + phase) * sway * 0.16;
-        const maxRadius = crossSection * 0.98;
-        const radius = Math.hypot(x, z);
-        if (radius > maxRadius) {
-          const scale = maxRadius / radius;
-          x *= scale;
-          z *= scale;
-        }
+          + wind * snowDrifts[i]
+        ) * dt;
+        let z = snowPositions[index + 2] + (
+          Math.cos(elapsed * frequency * 0.82 + phase) * sway * 0.55
+          + Math.sin(elapsed * 0.31 + phase) * sway * 0.16
+        ) * dt;
+        if (x > SNOW_FIELD_WIDTH / 2) x -= SNOW_FIELD_WIDTH;
+        else if (x < -SNOW_FIELD_WIDTH / 2) x += SNOW_FIELD_WIDTH;
+        if (z > SNOW_FIELD_DEPTH / 2) z -= SNOW_FIELD_DEPTH;
+        else if (z < -SNOW_FIELD_DEPTH / 2) z += SNOW_FIELD_DEPTH;
         snowPositions[index] = x;
         snowPositions[index + 1] = y;
         snowPositions[index + 2] = z;
-        if (y < -2.55) resetFlake(i);
+        if (y < snowFloorAt(x, z)) resetFlake(i);
       }
       snowGeometry.attributes.position.needsUpdate = true;
       hangingOrnaments.forEach((ornament) => {
@@ -2007,6 +2184,11 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
       camera.position.z - tree.position.z,
     );
     controls.update();
+    // Anchor snowfall to the view so orbiting the village never sweeps flakes across the screen.
+    snow.position.copy(camera.position);
+    snow.quaternion.copy(camera.quaternion);
+    snow.translateZ(-18.6);
+    snow.translateY(-(SNOW_TOP + SNOW_BOTTOM) * 0.5);
     // Keep the distant sky behind the subject throughout a full 360° orbit.
     sky.position.copy(camera.position);
     sky.quaternion.copy(camera.quaternion);
@@ -2038,6 +2220,11 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     setSnow(enabled) { snow.visible = enabled; },
     setMotion(enabled) { motionEnabled = enabled; controls.autoRotate = enabled; },
     getMotionEnabled() { return motionEnabled; },
+    setGreeting(value) {
+      currentGreeting = (typeof value === 'string' && value.trim() ? value.trim() : '愿你心愿成真。').slice(0, 60);
+      refreshChristmasTextPositions();
+      prepareChristmasTextFont();
+    },
     setTheme(name) {
       const palette = PALETTES[name] || PALETTES.aurora;
       scene.fog.color.setHex(palette.sky);
@@ -2064,10 +2251,30 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     getStats() {
       let snowRadiusSum = 0;
       let snowMaxRadius = 0;
+      let snowInsideCount = 0;
+      let snowMinY = Infinity;
+      let snowMaxY = -Infinity;
+      let snowMinScale = Infinity;
+      let snowMaxScale = 0;
+      let snowSmallCount = 0;
+      let snowLargeCount = 0;
+      let snowSpeedSum = 0;
       for (let i = 0; i < snowCount; i += 1) {
-        const radius = Math.hypot(snowPositions[i * 3], snowPositions[i * 3 + 2]);
+        const x = snowPositions[i * 3];
+        const y = snowPositions[i * 3 + 1];
+        const z = snowPositions[i * 3 + 2];
+        const radius = Math.hypot(x, z);
+        const scale = snowSizes[i];
         snowRadiusSum += radius;
         snowMaxRadius = Math.max(snowMaxRadius, radius);
+        snowMinY = Math.min(snowMinY, y);
+        snowMaxY = Math.max(snowMaxY, y);
+        snowMinScale = Math.min(snowMinScale, scale);
+        snowMaxScale = Math.max(snowMaxScale, scale);
+        snowSpeedSum += snowSpeeds[i];
+        if (scale < 0.8) snowSmallCount += 1;
+        if (scale > 1.3) snowLargeCount += 1;
+        if (x * x + (y - globeCenter) ** 2 + z * z <= globeRadius ** 2) snowInsideCount += 1;
       }
       const primaryWish = wishStars[0];
       let primaryWishTrailSpread = 0;
@@ -2080,10 +2287,22 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
           positions[head + 2] - positions[2],
         );
       }
+      snow.updateMatrixWorld();
+      const snowScreenAnchors = [0, 121, 242, 363, 488].map((index) => {
+        const point = new THREE.Vector3().fromArray(snowPositions, index * 3)
+          .applyMatrix4(snow.matrixWorld).project(camera);
+        return [Number(point.x.toFixed(4)), Number(point.y.toFixed(4))];
+      });
       return {
         fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         snowCount, snowMaxRadius: Number(snowMaxRadius.toFixed(3)),
         snowMeanRadius: Number((snowRadiusSum / snowCount).toFixed(3)),
+        snowInsideCount, snowOutsideCount: snowCount - snowInsideCount,
+        snowMinY: Number(snowMinY.toFixed(3)), snowMaxY: Number(snowMaxY.toFixed(3)),
+        snowFieldWidth: SNOW_FIELD_WIDTH, snowFieldDepth: SNOW_FIELD_DEPTH,
+        snowMinScale: Number(snowMinScale.toFixed(3)), snowMaxScale: Number(snowMaxScale.toFixed(3)),
+        snowSmallCount, snowLargeCount, snowMeanSpeed: Number((snowSpeedSum / snowCount).toFixed(3)),
+        snowScreenLocked: true, snowScreenAnchors,
         wishes: wishTotal, activeBursts: bursts.length,
         wishTrailCount: wishStars.length, wishTrailPoints: WISH_TRAIL_POINTS,
         primaryWishStar: primaryWish?.position.toArray() || null,
@@ -2091,9 +2310,28 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         fireflyCount, treeOrnamentCount: ornamentCount,
         treeParticleCount, treeIsParticle: true,
         treeTextParticleCount: treeTextPositions.length / 3,
+        treeTextVisibleParticleCount: particleTextVisible.reduce((total, visible) => total + visible, 0),
+        treeTextOnlyParticleCount: Math.max(0, treeTextParticleTarget - treeParticleCount),
+        treeTextHiddenBaseParticleCount: Math.max(0, treeParticleCount - treeTextParticleTarget),
+        treeTextDensity: 1,
+        treeTextBrightness: 1, treeTextColor: '#fdf2d6',
+        treeTextEdgeRatio: 0, treeTextSampleStep, treeTextSampleCount,
+        treeTextWeight: Number(treeTextWeights[0].toFixed(4)), treeTextAlphaThreshold: 120,
+        treeTextMinPointSize: 0.9, treeTextMaxPointSize: 1.7, treeTextGlowRatio: 0.07,
+        treeTextFont: 'Long Cang', treeTextFontLoaded: christmasTextFontLoaded,
+        treeTextParticleShape: 'square', treeTextStrokeRatio: 0.009,
+        treeGreeting: currentGreeting, treeTitleFontSize: 200,
+        treeGreetingFontSize: 200 * 2 / 3, treeGreetingLineCount: 2,
         treeMorphActive: treeMorph.active, treeMorphPhase: treeMorph.phase,
         treeMorphProgress: Number(treeMorph.progress.toFixed(3)),
+        treeTextTime: Number(particleTreeMaterial.uniforms.uTextTime.value.toFixed(3)),
+        treeTextExit: Number(particleTreeMaterial.uniforms.uTextExit.value.toFixed(3)),
+        treeTextIntro: Number(particleTreeMaterial.uniforms.uTextIntro.value.toFixed(3)),
         treePulse: Number(particleTreeMaterial.uniforms.uPulse.value.toFixed(3)),
+        treeParticleFlowSpeed: 0.13, treeParticleWaveAmplitude: 0.01,
+        treeParticleWaveFrequency: 2.4, treeParticleGlowSpeed: 0.31,
+        fireworkRocketSize: fireworks[0].rocketMaterial.size,
+        fireworkTrailGlowSize: fireworks[0].trailGlowMaterial.size,
         houseCount: 1,
         swingCount: 1, coupleCount: 2, swingAngle: Number(swingPivot.rotation.x.toFixed(4)),
         swingPosition: swing.position.toArray(),
@@ -2103,8 +2341,10 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
         activeFireworkBursts: fireworks.filter((item) => item.phase === 'burst').length,
         fireworkStates: fireworks.filter((item) => item.phase !== 'idle').map((item) => ({
           phase: item.phase, age: Number(item.age.toFixed(3)), color: `#${item.color.getHexString()}`,
+          spread: Number(item.spread.toFixed(3)),
           position: (item.phase === 'rocket' ? item.head : item.target).toArray(),
           opacity: Number((item.phase === 'rocket' ? item.rocketMaterial : item.burstMaterial).opacity.toFixed(3)),
+          size: Number((item.phase === 'rocket' ? item.rocketMaterial : item.burstMaterial).size.toFixed(3)),
         })),
         camera: camera.position.toArray(),
       };
