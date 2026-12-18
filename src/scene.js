@@ -102,7 +102,7 @@ const CHRISTMAS_TEXT_FONT = '"Long Cang", "STKaiti", "Kaiti SC", "KaiTi", "Songt
 
 function loadChristmasTextFont(text) {
   if (!document.fonts?.load) return Promise.resolve(false);
-  const characters = Array.from(new Set(Array.from(`鍦ｈ癁蹇箰${text}`).filter((character) => !/\s/.test(character))));
+  const characters = Array.from(new Set(Array.from(`圣诞快乐${text}`).filter((character) => !/\s/.test(character))));
   return Promise.all(characters.map((character) => document.fonts.load('400 24px "Long Cang"', character)))
     .then((results) => results.some((faces) => faces.some((face) => face.status === 'loaded')))
     .catch(() => false);
@@ -115,7 +115,7 @@ function makeChristmasTextPositions(count, greeting) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const titleFontSize = 200;
   const greetingFontSize = titleFontSize * 2 / 3;
-  const message = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '鎰夸綘蹇冩効鎴愮湡銆�')
+  const message = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '愿你心愿成真。')
     .replace(/\s+/g, ' ');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#ffffff';
@@ -129,7 +129,7 @@ function makeChristmasTextPositions(count, greeting) {
   };
   ctx.font = `400 ${titleFontSize}px ${CHRISTMAS_TEXT_FONT}`;
   ctx.lineWidth = Math.max(0.65, titleFontSize * 0.009);
-  drawGlyphText('鍦ｈ癁蹇箰', canvas.width / 2, 140, 1320);
+  drawGlyphText('圣诞快乐', canvas.width / 2, 140, 1320);
 
   ctx.font = `400 ${greetingFontSize}px ${CHRISTMAS_TEXT_FONT}`;
   ctx.lineWidth = Math.max(0.65, greetingFontSize * 0.009);
@@ -140,8 +140,8 @@ function makeChristmasTextPositions(count, greeting) {
     const left = characters.slice(0, index).join('');
     const right = characters.slice(index).join('');
     let score = Math.abs(ctx.measureText(left).width - ctx.measureText(right).width);
-    if (/^[锛屻€傦紒锛燂紱銆乚/.test(right)) score += 500;
-    if (/[锛屻€傦紒锛燂紱]$/.test(left)) score *= 0.8;
+    if (/^[，。！？；、]/.test(right)) score += 500;
+    if (/[，。！？；]$/.test(left)) score *= 0.8;
     if (score < bestScore) {
       bestScore = score;
       splitIndex = index;
@@ -206,7 +206,7 @@ function makeLabelTexture() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '500 54px Georgia, serif';
-  ctx.fillText('A U R O R A   路   N O 脣 L', 384, 80);
+  ctx.fillText('A U R O R A   ·   N O Ë L', 384, 80);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -385,7 +385,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.tabIndex = 0;
-  renderer.domElement.setAttribute('aria-label', '涓夌淮闆悆灏忛晣銆傛嫋鍔ㄦ棆杞紝婊氳疆缂╂斁锛屼篃鍙娇鐢ㄦ梺杈圭殑鏂瑰悜鎸夐挳銆�');
+  renderer.domElement.setAttribute('aria-label', '三维雪球小镇。拖动旋转，滚轮缩放，也可使用旁边的方向按钮。');
   container.appendChild(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
@@ -571,7 +571,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     return (height * renderer.getPixelRatio())
       / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
   }
-  // Galaxy Christmas Tree 鐨勮灪鏃嬪垎灞傜粨鏋勶紝鎸夋瘮渚嬫敹杩涙按鏅剁悆銆�
+  // Galaxy Christmas Tree 的螺旋分层结构，按比例收进水晶球。
   const particleTreeMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -950,7 +950,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     particleSpeeds.push(particleSpeeds[source]);
     particleTextOnly[i] = 1;
   }
-  let currentGreeting = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '鎰夸綘蹇冩効鎴愮湡銆�').slice(0, 60);
+  let currentGreeting = (typeof greeting === 'string' && greeting.trim() ? greeting.trim() : '愿你心愿成真。').slice(0, 60);
   const treeTextPositions = makeChristmasTextPositions(treeTextPositionCount, currentGreeting);
   const treeTextWeights = new Float32Array(treeTextPositionCount).fill(treeTextPositions.textWeight);
   let treeTextSampleCount = treeTextPositions.textSampleCount;
@@ -2202,7 +2202,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     snow.quaternion.copy(camera.quaternion);
     snow.translateZ(-18.6);
     snow.translateY(-(SNOW_TOP + SNOW_BOTTOM) * 0.5);
-    // Keep the distant sky behind the subject throughout a full 360掳 orbit.
+    // Keep the distant sky behind the subject throughout a full 360° orbit.
     sky.position.copy(camera.position);
     sky.quaternion.copy(camera.quaternion);
     renderer.render(scene, camera);
@@ -2222,7 +2222,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     renderer.setAnimationLoop(null);
-    onError?.('鍥惧舰娓叉煋鏆傛椂涓柇锛岃鍒锋柊椤甸潰閲嶆柊鐐逛寒灏忛晣銆�');
+    onError?.('图形渲染暂时中断，请刷新页面重新点亮小镇。');
   });
 
   return {
@@ -2234,7 +2234,7 @@ export function createChristmasScene(container, { onReady, onError, onMorphChang
     setMotion(enabled) { motionEnabled = enabled; controls.autoRotate = enabled; },
     getMotionEnabled() { return motionEnabled; },
     setGreeting(value) {
-      currentGreeting = (typeof value === 'string' && value.trim() ? value.trim() : '鎰夸綘蹇冩効鎴愮湡銆�').slice(0, 60);
+      currentGreeting = (typeof value === 'string' && value.trim() ? value.trim() : '愿你心愿成真。').slice(0, 60);
       refreshChristmasTextPositions();
       prepareChristmasTextFont();
     },
